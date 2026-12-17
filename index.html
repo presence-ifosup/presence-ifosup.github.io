@@ -92,6 +92,7 @@
     </p>
     <div class="filter">
       <button class="primary" id="saveSetup">Enregistrer mes cours</button>
+      <button type="button" id="coller">J'ai un lien de transfert</button>
       <span class="msg" id="setupMsg"></span>
     </div>
   </div>
@@ -115,10 +116,11 @@
         Filtrer : <select id="filtre"></select>
         <button id="bk">Copier ma sauvegarde</button>
         <button id="rs">Restaurer une sauvegarde</button>
+        <button id="envoyer">Envoyer vers mon autre appareil</button>
         <span class="msg" id="bkmsg"></span>
       </div>
       <div class="wrap"><table class="list-table" id="liste"></table></div>
-      <p class="hint">Coche « Présent » ou « Absent » (exclusives). Une case vide = séance pas encore renseignée. Tout est enregistré dans ce navigateur, sur cet appareil uniquement : personne d'autre ne voit tes données. Pour changer d'appareil, utilise « Copier ma sauvegarde » puis « Restaurer une sauvegarde ».</p>
+      <p class="hint">Coche « Présent » ou « Absent » (exclusives). Une case vide = séance pas encore renseignée. Tout est enregistré dans ce navigateur, sur cet appareil uniquement : personne d'autre ne voit tes données. Pour passer sur un autre appareil, clique « Envoyer vers mon autre appareil » et ouvre-y le lien : c'est une copie, à refaire après des changements. Toute personne qui a ce lien voit tes présences. Sur iPhone, si tu utilises l'icône de l'écran d'accueil, copie le lien et colle-le avec « Restaurer une sauvegarde ».</p>
     </div>
   </div>
 
@@ -612,13 +614,84 @@ document.getElementById('bk').onclick = async () => {
   try { await navigator.clipboard.writeText(txt); m.textContent = 'Sauvegarde copiée : colle-la dans une note.'; }
   catch (e) { window.prompt('Copie ce texte :', txt); }
 };
-document.getElementById('rs').onclick = () => {
-  const t = window.prompt('Colle ta sauvegarde :'); if (!t) return;
+// ---------- Restauration et transfert entre appareils ----------
+const SITE = 'https://presence-ifosup.github.io/';
+const MARQUE = '#transfert=';
+const TAILLE_MAX = 500000;
+
+// Une sauvegarde ou un lien peut venir de n'importe qui : on ne garde que des valeurs au format attendu.
+function nettoyer(o) {
+  if (!o || !Array.isArray(o.courses) || !o.att || typeof o.att !== 'object') throw new Error('format');
+  const estDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d), estHeure = h => /^\d{2}:\d{2}$/.test(h);
+  const courses = o.courses.map(c => {
+    if (!Number.isInteger(c.id) || typeof c.name !== 'string' || !Array.isArray(c.dates) || !c.dates.every(estDate)) throw new Error('cours');
+    const heures = Object.fromEntries(Object.entries(c.heures || {}).filter(([j, h]) => /^[0-6]$/.test(j) && Array.isArray(h) && h.length === 2 && h.every(estHeure)));
+    return { id: c.id, name: c.name, dates: c.dates, heures };
+  });
+  const att = Object.fromEntries(Object.entries(o.att).filter(([, v]) => v === 'pres' || v === 'abs'));
+  const seuil = Math.min(100, Math.max(1, Number(o.seuil) || 60));
+  return { seuil, nextId: Math.max(Number(o.nextId) || 1, ...courses.map(c => c.id + 1)), courses, att };
+}
+
+async function passerDans(flux, octets) {
+  const lecteur = new Blob([octets]).stream().pipeThrough(flux).getReader();
+  const morceaux = []; let total = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    total += value.length;
+    if (total > TAILLE_MAX) throw new Error('trop gros');
+    morceaux.push(value);
+  }
+  return new Uint8Array(await new Blob(morceaux).arrayBuffer());
+}
+// Les données sont après le « # » : le navigateur n'envoie jamais cette partie au serveur.
+async function faireLien(etat) {
+  const octets = await passerDans(new CompressionStream('gzip'), new TextEncoder().encode(JSON.stringify(etat)));
+  const b64 = btoa(Array.from(octets, x => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return (location.protocol.startsWith('http') ? location.origin + location.pathname : SITE) + MARQUE + b64;
+}
+// Accepte un lien de transfert ou le texte d'une sauvegarde.
+async function lireSauvegarde(texte) {
+  const i = texte.indexOf(MARQUE);
+  if (i < 0) return nettoyer(JSON.parse(texte));
+  const b64 = texte.slice(i + MARQUE.length).trim().replace(/-/g, '+').replace(/_/g, '/');
+  const octets = await passerDans(new DecompressionStream('gzip'), Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+  return nettoyer(JSON.parse(new TextDecoder().decode(octets)));
+}
+async function restaurer(texte) {
   try {
-    const o = JSON.parse(t);
-    if (o && Array.isArray(o.courses) && o.att) { S = Object.assign({ seuil: 60, nextId: 1 }, o); save(); show(); }
-    else alert('Sauvegarde invalide.');
-  } catch (e) { alert('Sauvegarde invalide.'); }
+    const recu = await lireSauvegarde(texte);
+    if (S.courses.length && !window.confirm('Remplacer les cours et présences de cet appareil par ceux reçus (' + recu.courses.length + ' cours) ?')) return;
+    S = recu; save(); show();
+  } catch (e) { console.error(e); alert('Lien ou sauvegarde invalide.'); }
+}
+function demanderSauvegarde() {
+  const t = window.prompt('Colle ton lien de transfert ou ta sauvegarde :');
+  if (t) restaurer(t);
+}
+async function recevoirLien() {
+  if (!location.hash.startsWith(MARQUE)) return;
+  const lien = location.href;
+  history.replaceState(null, '', location.pathname + location.search);
+  await restaurer(lien);
+}
+document.getElementById('rs').onclick = demanderSauvegarde;
+document.getElementById('coller').onclick = demanderSauvegarde;
+window.addEventListener('hashchange', recevoirLien);
+document.getElementById('envoyer').onclick = async () => {
+  const m = document.getElementById('bkmsg');
+  let lien = '';
+  try {
+    lien = await faireLien(S);
+    if (navigator.share) { await navigator.share({ title: 'Mes présences', url: lien }); return; }
+    await navigator.clipboard.writeText(lien);
+    m.textContent = 'Lien copié. Envoie-le à toi-même et ouvre-le sur l’autre appareil.';
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    if (lien) window.prompt('Copie ce lien et ouvre-le sur l’autre appareil :', lien);
+    else m.textContent = 'Ce navigateur ne sait pas créer le lien. Utilise « Copier ma sauvegarde ».';
+  }
 };
 function show() {
   const has = S.courses.length > 0;
@@ -627,6 +700,7 @@ function show() {
   if (has) { setupFilter(); render(); } else renderSetup();
 }
 show();
+recevoirLien();
 </script>
 <!-- pdf.js 3.11.174 (Mozilla, licence Apache 2.0), intégré pour fonctionner sans internet. Ne pas modifier. -->
 <script>
