@@ -46,6 +46,20 @@
   .err { color:#9c0006; }
   .grow { flex:1; min-width:180px; }
   [hidden] { display:none !important; }
+  /* téléphone : une carte par cours, le statut et le taux en premier */
+  @media (max-width: 700px) {
+    #summary, #summary tbody { display:block; }
+    #summary tr:first-child { display:none; }
+    #summary tr { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:10px; }
+    #summary tr.total { background:#f0f2f8; }
+    #summary td { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 12px; padding:4px; border:0; text-align:right; }
+    #summary td::before { content:attr(data-l); text-align:left; color:#666; font-weight:normal; }
+    #summary td:first-child { order:-3; font-weight:bold; font-size:14px; border-bottom:1px solid var(--line); }
+    #summary td:first-child::before { content:none; }
+    #summary td:last-child { order:-2; }
+    #summary td:nth-child(8) { order:-1; }
+    #summary .rest { width:100%; }
+  }
 </style>
 </head>
 <body>
@@ -563,6 +577,10 @@ function render() {
       else { st = 'En cours'; cls = 'En'; }
       return `<tr class="${r.total_ ? 'total' : ''} ${notStarted ? 'notstarted' : ''}"><td>${esc(r.name)}</td><td>${r.total}</td><td>${r.pres}</td><td>${r.abs}</td><td>${r.avenir}</td><td>${r.renseigner}</td><td>${min}</td><td class="${tcls}">${taux}</td><td>${aSuivre}</td><td>${absPerm}</td><td><span class="st ${cls}">${st}</span><div class="rest">${r.avenir} cours restant${r.avenir > 1 ? 's' : ''}</div></td></tr>`;
     }).join('');
+
+  // nom de la colonne sur chaque case, affiché par la vue téléphone
+  const titres = [...document.querySelectorAll('#summary th')].map(th => th.textContent);
+  document.querySelectorAll('#summary td').forEach(td => { td.dataset.l = titres[td.cellIndex]; });
 
   const f = document.getElementById('filtre').value || 'all';
   const shown = all.filter(s => f === 'all' || String(s.cid) === f);
