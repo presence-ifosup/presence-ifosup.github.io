@@ -61,9 +61,21 @@
     #summary td:first-child { order:-3; font-weight:600; font-size:15px; border-bottom:1px solid var(--line); }
     #summary td:first-child::before { content:none; }
     #summary td:last-child { order:-2; }
-    #summary td:nth-child(8) { order:-1; }
+    #summary td:nth-child(9) { order:-1; }
+    #summary:not(.details) td:not(:first-child):not(:nth-child(2)):not(:last-child) { display:none; }
+    #summary:not(.details) tr.total { display:none; }
     #summary .rest { width:100%; }
   }
+  .cache { position:absolute; width:1px; height:1px; opacity:0; }
+  .gros { display:block; width:100%; min-height:56px; padding:16px; margin:12px 0; border-radius:var(--r-ctl); background:var(--navy); color:#fff !important; font-size:17px; font-weight:600; text-align:center; cursor:pointer; }
+  .cache:focus-visible + p { outline:2px solid var(--navy); }
+  details summary { cursor:pointer; min-height:40px; padding:8px 0; font-size:15px; }
+  .annee summary { font-weight:600; border-bottom:1px solid var(--line); }
+  .course label.choix { display:flex; gap:12px; align-items:center; margin:0; padding:12px 0; border-bottom:1px solid var(--line); font-size:15px; color:var(--text); cursor:pointer; }
+  .choix input { width:28px; height:28px; flex:none; accent-color:var(--navy); }
+  #voirDetails { display:none; }
+  #summary td:nth-child(2) { font-weight:600; }
+  @media (max-width: 700px) { #voirDetails { display:block; width:100%; } #summary td:nth-child(2) { justify-content:flex-start; text-align:left; } #summary td:nth-child(2)::before { content:none; } }
 </style>
 </head>
 <body>
@@ -75,15 +87,16 @@
 
   <div class="card" id="setup">
     <h2>Mes cours</h2>
+    <label class="gros" for="pdfFile">Choisir le PDF de mon horaire</label>
+    <input type="file" id="pdfFile" class="cache" accept=".pdf,application/pdf">
+    <p class="msg" id="pdfMsg"></p>
+    <div id="pdfVerif" class="course" hidden></div>
+    <details id="manuel">
+    <summary>Pas de PDF ? Remplir à la main</summary>
     <div class="inputs" style="margin-bottom:12px">
       Seuil de présence requis : <input type="number" id="seuil" min="1" max="100" value="60"> %
       <span class="tag">À adapter à ton école (souvent 60 % ou 80 %).</span>
     </div>
-    <div class="filter">
-      <label style="font-size:13px"><b>Importer le PDF d'horaire IFOSUP :</b> <input type="file" id="pdfFile" accept=".pdf,application/pdf"></label>
-      <span class="msg" id="pdfMsg"></span>
-    </div>
-    <div id="pdfVerif" class="course" hidden></div>
     <div id="courses"></div>
     <div class="filter">
       <button id="addCourse">+ Ajouter un cours</button>
@@ -96,6 +109,11 @@
     </p>
     <div class="filter">
       <button class="primary" id="saveSetup">Enregistrer mes cours</button>
+      <button type="button" id="cancelSetup" hidden>Annuler</button>
+    </div>
+    </details>
+    <div class="filter">
+      <button type="button" id="cancelSetup" hidden>Annuler</button>
       <button type="button" id="coller">J'ai un lien de transfert</button>
       <span class="msg" id="setupMsg"></span>
     </div>
@@ -111,7 +129,13 @@
       </div>
       <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export.</p>
       <div class="wrap"><table id="summary"></table></div>
+      <button type="button" id="voirDetails">Voir tous les chiffres</button>
       <p class="hint">Présences minimum = seuil × nombre de séances, arrondi au supérieur. « Présences à suivre » = présences qu'il te reste à obtenir. « Absences permises » = absences possibles sans passer sous le seuil. Une séance n'est comptée comme passée qu'après sa date.</p>
+    </div>
+
+    <div class="card" id="vacances" hidden>
+      <h2>Vacances et congés</h2>
+      <div id="listeConges"></div>
     </div>
 
     <div class="card">
@@ -243,6 +267,9 @@ function renderSetup() {
   const box = document.getElementById('courses');
   const list = S.courses.length ? S.courses : [{ id: S.nextId++, name: '', dates: [] }];
   box.innerHTML = list.map(courseCard).join('');
+  document.getElementById('manuel').open = S.courses.length > 0;
+  // rien à retrouver au premier lancement : pas d'annulation
+  document.getElementById('cancelSetup').hidden = !S.courses.length;
 }
 function readSetup() {
   const cs = [];
@@ -264,7 +291,12 @@ function addCourseCard(c) {
 document.getElementById('addCourse').onclick = () => addCourseCard({ id: S.nextId++, name: '', dates: [] });
 document.addEventListener('click', e => {
   const t = e.target;
-  if (t.classList.contains('delCourse')) t.closest('.course').remove();
+  if (t.classList.contains('delCourse')) {
+    const carte = t.closest('.course');
+    const nom = carte.querySelector('.cname').value.trim();
+    const rempli = nom || carte.querySelector('.cdates').value.trim();
+    if (!rempli || window.confirm('Supprimer « ' + (nom || 'ce cours') + ' » ? Ses présences cochées seront effacées à l’enregistrement.')) carte.remove();
+  }
   if (t.classList.contains('gen')) {
     const el = t.closest('.course');
     const dates = genDates(+el.querySelector('.gday').value, el.querySelector('.gfrom').value, el.querySelector('.gto').value, el.querySelector('.gskip').value);
@@ -287,6 +319,8 @@ document.getElementById('icsFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 document.getElementById('saveSetup').onclick = () => {
+  // les cours cochés dans le PDF mais pas encore ajoutés le sont ici
+  if (document.querySelector('#pdfVerif:not([hidden]) .pdfChoix:checked')) document.getElementById('pdfAjouter').click();
   const cs = readSetup(); const msg = document.getElementById('setupMsg');
   if (!cs.length) { msg.className = 'msg err'; msg.textContent = 'Ajoute au moins un cours avec un nom et des dates.'; return; }
   S.seuil = Math.min(100, Math.max(1, Number(document.getElementById('seuil').value) || 60));
@@ -296,6 +330,14 @@ document.getElementById('saveSetup').onclick = () => {
   Object.keys(S.att).forEach(k => { if (!valid.has(k)) delete S.att[k]; });
   save(); msg.textContent = '';
   show();
+};
+document.getElementById('cancelSetup').onclick = () => {
+  fermerVerif();
+  document.getElementById('setupMsg').textContent = '';
+  show();
+};
+document.getElementById('voirDetails').onclick = e => {
+  e.target.textContent = document.getElementById('summary').classList.toggle('details') ? 'Cacher les chiffres' : 'Voir tous les chiffres';
 };
 document.getElementById('editSetup').onclick = () => { renderSetup(); document.getElementById('setup').hidden = false; document.getElementById('setup').scrollIntoView(); };
 
@@ -397,6 +439,27 @@ function limitesVerticales(rects, y) {
   return [...limites, ...Object.keys(points).filter(x => points[x] >= 5).map(Number)];
 }
 
+// Jours couverts par une bande de congé : semaine entière si toutes les lignes le sont.
+function lireConges(semaines, jours, rects) {
+  const bandes = rects.filter(r => r.couleur === BLEU_CONGE && r.x2 - r.x1 > 5);
+  return semaines.flatMap(s => {
+    const libres = jours.filter(j => bandes.some(r => s.x > r.x1 && s.x < r.x2 && j.y > r.y1 && j.y < r.y2));
+    if (libres.length === jours.length) return [0, 1, 2, 3, 4, 5, 6].map(i => ({ date: isoOf(new Date(s.lundi + i * 86400000)), semaine: true }));
+    return libres.map(j => ({ date: isoOf(new Date(s.lundi + (j.jour - 1) * 86400000)), semaine: false }));
+  });
+}
+// Regroupe les jours qui se suivent en périodes, nommées d'après le mois de début.
+function periodes(joursLibres) {
+  const uniques = [...new Map(joursLibres.map(j => [j.date, j])).values()].sort((a, b) => a.date < b.date ? -1 : 1);
+  const noms = { 10: 'Congé d’automne', 11: 'Congé d’automne', 12: 'Vacances d’hiver', 1: 'Vacances d’hiver', 2: 'Congé de détente', 3: 'Congé de détente', 4: 'Vacances de printemps', 5: 'Vacances de printemps' };
+  const groupes = uniques.reduce((acc, j) => {
+    const g = acc[acc.length - 1];
+    const suit = g && g.semaine && j.semaine && Date.parse(j.date) - Date.parse(g.fin) === 86400000;
+    return suit ? [...acc.slice(0, -1), { ...g, fin: j.date }] : [...acc, { debut: j.date, fin: j.date, semaine: j.semaine }];
+  }, []);
+  return groupes.map(g => ({ nom: (g.semaine && noms[+g.debut.slice(5, 7)]) || 'Congé', debut: g.debut, fin: g.fin }));
+}
+
 function analyserPage(textes, rects, numero) {
   const semaines = textes.map(t => {
     const m = /^(\d\d)\/(\d\d)\/(\d\d)\s*-/.exec(t.s);
@@ -433,7 +496,7 @@ function analyserPage(textes, rects, numero) {
   }
   const titre = textes.filter(t => /Bachelier/i.test(t.s)).sort((a, b) => a.y - b.y)[0];
   const annee = titre ? textes.filter(t => Math.abs(t.y - titre.y) < 6).sort((a, b) => a.x - b.x).map(t => t.s).join(' ').replace(/\s*\(.*$/, '').replace(/(\d) (ère|ème)/, '$1$2') : 'Page ' + numero;
-  return { titre: annee, cours: Object.values(cours).filter(c => c.dates.length), alertes: [...new Set(alertes)] };
+  return { titre: annee, conges: lireConges(semaines, jours, rects), cours: Object.values(cours).filter(c => c.dates.length), alertes: [...new Set(alertes)] };
 }
 
 async function lireHoraire(octets, lib) {
@@ -452,18 +515,18 @@ async function lireHoraire(octets, lib) {
 
 // ---------- Écran de vérification du PDF ----------
 let pdfPages = [];
+const congesDe = pages => periodes(pages.flatMap(p => p.conges));
 const fermerVerif = () => { document.getElementById('pdfVerif').hidden = true; pdfPages = []; };
 const nomCours = c => c.nom ? c.nom + ' (' + c.code + ')' : c.code;
 
 function renderVerif() {
   const box = document.getElementById('pdfVerif');
-  box.innerHTML = '<p><b>Coche tes cours</b>, puis vérifie les dates avec ton horaire papier.</p>' +
-    pdfPages.map((p, i) => `<p><b>${esc(p.titre)}</b></p>` +
+  box.innerHTML = '<p><b>Touche ton année, puis coche tes cours.</b></p>' +
+    pdfPages.map((p, i) => `<details class="annee"><summary>${esc(p.titre)}</summary>` +
       p.alertes.map(a => `<p class="err">${esc(a)}</p>`).join('') +
-      p.cours.map((c, j) => `<div style="margin-bottom:6px"><label><input type="checkbox" class="pdfChoix" data-p="${i}" data-c="${j}"> ${esc(nomCours(c))}${c.colore ? ' <span class="tag">(en couleur)</span>' : ''}</label>
-        <details class="tag"><summary>${c.dates.length} séances, ${esc([...new Set(c.dates.map(d => JOURS[dowOf(d)]))].join(' et '))}, du ${fmt(c.dates[0])} au ${fmt(c.dates[c.dates.length - 1])}</summary>${c.dates.map(fmt).join(', ')}</details></div>`).join('')
-    ).join('') +
-    '<div class="row"><button type="button" id="pdfCouleur">Cocher les cours en couleur</button><button type="button" class="primary" id="pdfAjouter">Ajouter les cours cochés</button><button type="button" id="pdfAnnuler">Annuler</button></div>';
+      p.cours.map((c, j) => `<label class="choix"><input type="checkbox" class="pdfChoix" data-p="${i}" data-c="${j}"><span>${esc(nomCours(c))}<br><span class="tag">${esc([...new Set(c.dates.map(d => JOURS[dowOf(d)]))].join(' et '))}, ${c.dates.length} séances</span></span></label>`).join('') +
+      '</details>').join('') +
+    '<button type="button" class="primary gros" id="pdfAjouter">Valider mes cours</button><div class="row"><button type="button" id="pdfAnnuler">Annuler</button></div>';
   box.hidden = false;
 }
 
@@ -494,7 +557,8 @@ async function importerPdf(octets) {
     pdfPages = pages; renderVerif(); msg.textContent = '';
   } catch (err) {
     console.error(err);
-    msg.className = 'msg err'; msg.textContent = 'Ce PDF n’a pas pu être lu comme un horaire IFOSUP. Saisis tes cours à la main ci-dessous.';
+    msg.className = 'msg err'; msg.textContent = 'Ce PDF n’a pas pu être lu comme un horaire IFOSUP. Remplis tes cours à la main ci-dessous.';
+    document.getElementById('manuel').open = true;
   }
 }
 document.getElementById('pdfFile').addEventListener('change', async e => {
@@ -502,15 +566,20 @@ document.getElementById('pdfFile').addEventListener('change', async e => {
   await importerPdf(new Uint8Array(await f.arrayBuffer()));
   e.target.value = '';
 });
+document.getElementById('pdfVerif').addEventListener('change', () => {
+  const n = document.querySelectorAll('.pdfChoix:checked').length;
+  document.getElementById('pdfAjouter').textContent = n ? 'Valider mes cours (' + n + ')' : 'Valider mes cours';
+});
 document.getElementById('pdfVerif').addEventListener('click', e => {
   if (e.target.id === 'pdfAnnuler') fermerVerif();
-  if (e.target.id === 'pdfCouleur') document.querySelectorAll('.pdfChoix').forEach(x => { x.checked = pdfPages[x.dataset.p].cours[x.dataset.c].colore; });
   if (e.target.id !== 'pdfAjouter') return;
   const choisis = [...document.querySelectorAll('.pdfChoix:checked')].map(x => pdfPages[x.dataset.p].cours[x.dataset.c]);
   const msg = document.getElementById('pdfMsg');
-  if (!choisis.length) { msg.className = 'msg err'; msg.textContent = 'Coche au moins un cours.'; return; }
+  if (!choisis.length) { msg.className = 'msg err'; msg.textContent = 'Coche au moins un cours.'; window.alert('Coche au moins un cours.'); return; }
   const n = ajouterCoursPdf(choisis);
-  fermerVerif(); msg.className = 'msg'; msg.textContent = n + ' cours ajouté(s). Relis-les, puis clique « Enregistrer mes cours ».';
+  S.conges = congesDe(pdfPages);
+  fermerVerif(); msg.textContent = '';
+  document.getElementById('saveSetup').click(); window.scrollTo(0, 0);
 });
 
 // ---------- Export agenda (.ics) ----------
@@ -529,18 +598,21 @@ const FUSEAU_BRUXELLES = ['BEGIN:VTIMEZONE', 'TZID:Europe/Brussels',
   'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
   'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
   'END:VTIMEZONE'];
-function faireIcs(courses) {
+function faireIcs(courses, conges = []) {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   const events = courses.flatMap(c => c.dates.flatMap(d => {
     const jour = d.replace(/-/g, ''), h = (c.heures || {})[dowOf(d)];
     const quand = h ? h.map((x, i) => (i ? 'DTEND' : 'DTSTART') + ';TZID=Europe/Brussels:' + jour + 'T' + x.replace(':', '') + '00') : ['DTSTART;VALUE=DATE:' + jour];
     return ['BEGIN:VEVENT', 'UID:' + jour + '-' + encodeURIComponent(c.name) + '@feuille-de-presence', 'DTSTAMP:' + stamp, ...quand, 'SUMMARY:' + icsTexte(c.name), 'END:VEVENT'];
   }));
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Feuille de presence//FR', 'CALSCALE:GREGORIAN', ...FUSEAU_BRUXELLES, ...events, 'END:VCALENDAR'].map(plier).join('\r\n') + '\r\n';
+  // journées entières ; dans un .ics, la date de fin est le lendemain du dernier jour
+  const libres = conges.flatMap(c => ['BEGIN:VEVENT', 'UID:conge-' + c.debut.replace(/-/g, '') + '@feuille-de-presence', 'DTSTAMP:' + stamp,
+    'DTSTART;VALUE=DATE:' + c.debut.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + isoOf(new Date(Date.parse(c.fin) + 86400000)).replace(/-/g, ''), 'SUMMARY:' + icsTexte(c.nom), 'TRANSP:TRANSPARENT', 'END:VEVENT']);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Feuille de presence//FR', 'CALSCALE:GREGORIAN', ...FUSEAU_BRUXELLES, ...events, ...libres, 'END:VCALENDAR'].map(plier).join('\r\n') + '\r\n';
 }
 document.getElementById('agenda').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([faireIcs(S.courses)], { type: 'text/calendar;charset=utf-8' }));
+  a.href = URL.createObjectURL(new Blob([faireIcs(S.courses, S.conges)], { type: 'text/calendar;charset=utf-8' }));
   a.download = 'cours.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   document.getElementById('agendaAide').hidden = false;
@@ -568,7 +640,7 @@ function render() {
   }
   rows.push(Object.assign({ name: 'TOTAL (tous les cours)', total_: true }, T));
   document.getElementById('summary').innerHTML =
-    '<tr><th>Cours</th><th>Séances</th><th>Présences</th><th>Absences</th><th>À venir</th><th>À renseigner</th><th>Présences min.</th><th>Taux actuel</th><th>Présences à suivre</th><th>Absences permises</th><th>Statut</th></tr>' +
+    '<tr><th>Cours</th><th>En clair</th><th>Séances</th><th>Présences</th><th>Absences</th><th>À venir</th><th>À renseigner</th><th>Présences min.</th><th>Taux actuel</th><th>Présences à suivre</th><th>Absences permises</th><th>Statut</th></tr>' +
     rows.map(r => {
       const min = minFor(r.total, seuil), denom = r.pres + r.abs;
       const tp = denom ? Math.round(r.pres / denom * 1000) / 10 : null;
@@ -581,12 +653,18 @@ function render() {
       else if (r.abs > r.total - min) { st = 'Échec'; cls = 'Échec'; }
       else if (r.pres >= min) { st = 'Acquis'; cls = 'Acquis'; }
       else { st = 'En cours'; cls = 'En'; }
-      return `<tr class="${r.total_ ? 'total' : ''} ${notStarted ? 'notstarted' : ''}"><td>${esc(r.name)}</td><td>${r.total}</td><td>${r.pres}</td><td>${r.abs}</td><td>${r.avenir}</td><td>${r.renseigner}</td><td>${min}</td><td class="${tcls}">${taux}</td><td>${aSuivre}</td><td>${absPerm}</td><td><span class="st ${cls}">${st}</span><div class="rest">${r.avenir} cours restant${r.avenir > 1 ? 's' : ''}</div></td></tr>`;
+      // une phrase à la place des chiffres ; pas pour le total, qui n'a pas de sens cours par cours
+      const clair = r.total_ ? '' : st === 'Échec' ? 'Trop d’absences : le seuil n’est plus atteignable' : st === 'Acquis' ? 'C’est bon, tu as assez de présences' : absPerm ? 'Tu peux encore manquer ' + absPerm + ' fois' : 'Tu ne peux plus manquer';
+      return `<tr class="${r.total_ ? 'total' : ''} ${notStarted ? 'notstarted' : ''}"><td>${esc(r.name)}</td><td>${clair}</td><td>${r.total}</td><td>${r.pres}</td><td>${r.abs}</td><td>${r.avenir}</td><td>${r.renseigner}</td><td>${min}</td><td class="${tcls}">${taux}</td><td>${aSuivre}</td><td>${absPerm}</td><td><span class="st ${cls}">${st}</span><div class="rest">${r.avenir} cours restant${r.avenir > 1 ? 's' : ''}</div></td></tr>`;
     }).join('');
 
   // nom de la colonne sur chaque case, affiché par la vue téléphone
   const titres = [...document.querySelectorAll('#summary th')].map(th => th.textContent);
   document.querySelectorAll('#summary td').forEach(td => { td.dataset.l = titres[td.cellIndex]; });
+
+  const conges = S.conges || [];
+  document.getElementById('vacances').hidden = !conges.length;
+  document.getElementById('listeConges').innerHTML = conges.map(c => `<div style="padding:4px 0">${esc(c.nom)} <span class="tag">${c.debut === c.fin ? 'le ' + fmt(c.debut) : 'du ' + fmt(c.debut) + ' au ' + fmt(c.fin)}</span></div>`).join('');
 
   const f = document.getElementById('filtre').value || 'all';
   const shown = all.filter(s => f === 'all' || String(s.cid) === f);
@@ -634,7 +712,8 @@ function nettoyer(o) {
   });
   const att = Object.fromEntries(Object.entries(o.att).filter(([, v]) => v === 'pres' || v === 'abs'));
   const seuil = Math.min(100, Math.max(1, Number(o.seuil) || 60));
-  return { seuil, nextId: Math.max(Number(o.nextId) || 1, ...courses.map(c => c.id + 1)), courses, att };
+  const conges = (Array.isArray(o.conges) ? o.conges : []).filter(c => c && typeof c.nom === 'string' && estDate(c.debut) && estDate(c.fin)).map(c => ({ nom: c.nom, debut: c.debut, fin: c.fin }));
+  return { seuil, nextId: Math.max(Number(o.nextId) || 1, ...courses.map(c => c.id + 1)), courses, att, conges };
 }
 
 async function passerDans(flux, octets) {
