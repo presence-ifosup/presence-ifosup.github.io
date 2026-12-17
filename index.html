@@ -84,7 +84,13 @@
   .marque.abs[aria-pressed=true] { background:var(--ko); border-color:#8a0f1a; font-weight:600; }
   dialog { width:min(440px, calc(100% - 24px)); max-height:75vh; overflow:auto; border:1px solid var(--line); border-radius:var(--r-card); padding:0 16px 16px; color:var(--text); }
   dialog::backdrop { background:rgba(29,34,51,.45); }
-  .tete { position:sticky; top:0; background:var(--surface); display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; }
+  .tete { position:sticky; top:0; background:var(--surface); padding-top:16px; border-bottom:1px solid var(--line); }
+  .titre { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .tete p { margin:8px 0; }
+  #ficheChiffres { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; margin:0 0 8px; font-size:12px; color:var(--muted); }
+  #ficheChiffres div { display:flex; justify-content:space-between; gap:8px; padding:0 4px; }
+  #ficheChiffres dd { margin:0; color:var(--text); }
+  #ficheChiffres .taux-bas, #ficheChiffres .taux-bas dd { background:var(--ko); color:#8a0f1a; font-weight:600; }
   .tete h2 { margin:0; font-size:17px; color:var(--navy); }
 </style>
 </head>
@@ -157,8 +163,9 @@
     </div>
 
     <dialog id="fiche">
-      <div class="tete"><h2 id="ficheTitre"></h2><button type="button" id="ficheFermer">Fermer</button></div>
+      <div class="tete"><div class="titre"><h2 id="ficheTitre"></h2><button type="button" id="ficheFermer">Fermer</button></div>
       <p id="ficheTxt"></p>
+      <dl id="ficheChiffres"></dl></div>
       <div id="ficheSeances"></div>
     </dialog>
 
@@ -684,7 +691,7 @@ function render() {
       else { st = 'En cours'; cls = 'En'; }
       // une phrase à la place des chiffres ; pas pour le total, qui n'a pas de sens cours par cours
       const clair = r.total_ ? '' : st === 'Échec' ? 'Trop d’absences : le seuil n’est plus atteignable' : st === 'Acquis' ? 'C’est bon, tu as assez de présences' : absPerm ? 'Tu peux encore manquer ' + absPerm + ' fois' : 'Tu ne peux plus manquer';
-      Object.assign(r, { clair, st, cls });
+      Object.assign(r, { clair, st, cls, min, taux, tcls });
       return `<tr class="${r.total_ ? 'total' : ''} ${notStarted ? 'notstarted' : ''}"><td>${esc(r.name)}</td><td>${clair}</td><td>${r.total}</td><td>${r.pres}</td><td>${r.abs}</td><td>${r.avenir}</td><td>${r.renseigner}</td><td>${min}</td><td class="${tcls}">${taux}</td><td>${aSuivre}</td><td>${absPerm}</td><td><span class="st ${cls}">${st}</span><div class="rest">${r.avenir} cours restant${r.avenir > 1 ? 's' : ''}</div></td></tr>`;
     }).join('');
 
@@ -730,6 +737,9 @@ function renderFiches(rows, all, today) {
   if (!r) return;
   document.getElementById('ficheTitre').textContent = r.name;
   document.getElementById('ficheTxt').textContent = r.clair;
+  document.getElementById('ficheChiffres').innerHTML = [['Présence', r.taux, r.tcls], ['Cours restants', r.avenir], ['Présences', r.pres + ' sur ' + r.min],
+    ['Absences', r.abs], ['Séances', r.total], ['À cocher', r.renseigner]]
+    .map(([nom, valeur, classe]) => `<div class="${classe || ''}"><dt>${nom}</dt><dd>${valeur}</dd></div>`).join('');
   document.getElementById('ficheSeances').innerHTML = all.filter(s => s.cid === r.cid).map(s => ligneSeance(s, jourLong(s.d), today)).join('');
 }
 document.addEventListener('click', e => {
