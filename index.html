@@ -5,56 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feuille de présence</title>
 <style>
-  :root { --navy:#1f2d55; --line:#e3e6ee; --ok:#c6efce; --ko:#ffc7ce; --mid:#ffeb9c; --bg:#f7f8fb; }
+  :root { --navy:#1f2d55; --line:#e1e4ed; --ok:#d5eedb; --ko:#f8d7da; --mid:#faedbb; --bg:#f7f8fb; --surface:#fff; --soft:#f0f2f8;
+    --text:#1d2233; --text-2:#4a5068; --muted:#666c82; --r-card:12px; --r-ctl:8px; }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--bg); color:#1d2233; font-size:15px; }
-  header { background:var(--navy); color:#fff; padding:18px 20px; }
-  header h1 { margin:0 0 4px; font-size:20px; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--bg); color:var(--text); font-size:15px; line-height:1.4; font-variant-numeric:tabular-nums; }
+  header { background:var(--navy); color:#fff; padding:20px 24px; }
+  header h1 { margin:0 0 4px; font-size:20px; font-weight:600; }
   header p { margin:0; font-size:13px; opacity:.85; }
   main { max-width:960px; margin:0 auto; padding:16px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-  .card h2 { margin:0 0 12px; font-size:16px; color:var(--navy); }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); padding:20px; margin-bottom:16px; }
+  .card h2 { margin:0 0 12px; font-size:17px; font-weight:600; color:var(--navy); }
   .inputs { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; }
-  input[type=number], input[type=text], input[type=date], select, textarea { padding:6px; border:1px solid #bbb; border-radius:6px; font-size:13px; font-family:inherit; }
-  input[type=number] { width:70px; }
+  input[type=number], input[type=text], input[type=date], select, textarea { padding:8px; border:1px solid #b9bed0; border-radius:var(--r-ctl); font-size:13px; font-family:inherit; color:var(--text); background:var(--surface); }
+  input[type=number] { width:72px; }
   textarea { width:100%; min-height:64px; }
-  button { padding:7px 12px; border:1px solid var(--navy); background:#fff; color:var(--navy); border-radius:6px; font-size:13px; cursor:pointer; }
+  button { min-height:36px; padding:8px 12px; border:1px solid var(--navy); background:var(--surface); color:var(--navy); border-radius:var(--r-ctl); font-size:13px; font-family:inherit; cursor:pointer; transition:background-color .15s ease; }
+  button:hover { background:var(--soft); }
   button.primary { background:var(--navy); color:#fff; }
-  button.danger { border-color:#b00020; color:#b00020; }
+  button.primary:hover { background:#2b3c6e; }
+  button.danger { border-color:#a3121f; color:#a3121f; }
+  :focus-visible { outline:2px solid var(--navy); outline-offset:2px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { padding:8px 6px; border-bottom:1px solid var(--line); text-align:center; }
-  th { background:var(--navy); color:#fff; font-weight:bold; }
+  th, td { padding:8px; border-bottom:1px solid var(--line); text-align:center; }
+  th { background:var(--navy); color:#fff; font-weight:600; }
   td:first-child, th:first-child { text-align:left; }
-  tr.total td { font-weight:bold; background:#f0f2f8; }
-  .st { display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px; font-weight:bold; }
-  .rest { font-size:10px; color:#666; margin-top:3px; }
-  .Pas { background:#e7e9ef; color:#666; } .Acquis { background:var(--ok); } .Échec { background:var(--ko); } .En { background:var(--mid); }
-  .list-table td.check { width:70px; }
-  .list-table input[type=checkbox] { width:18px; height:18px; cursor:pointer; }
-  .past { color:#555; } .future { color:#999; }
-  .tag { font-size:11px; color:#666; }
-  .hint { font-size:12px; color:#666; margin-top:8px; line-height:1.4; }
-  .filter { margin-bottom:10px; font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  tr.total td { font-weight:600; background:var(--soft); }
+  .st { display:inline-block; padding:4px 8px; border-radius:var(--r-ctl); font-size:12px; font-weight:600; white-space:nowrap; }
+  .rest { font-size:11px; color:var(--muted); margin-top:4px; }
+  .Pas { background:var(--soft); color:var(--muted); } .Acquis { background:var(--ok); } .Échec { background:var(--ko); } .En { background:var(--mid); }
+  .list-table td.check { width:72px; }
+  .list-table input[type=checkbox] { width:20px; height:20px; cursor:pointer; accent-color:var(--navy); }
+  .past { color:var(--text-2); } .future { color:var(--muted); }
+  .tag { font-size:12px; color:var(--muted); }
+  .hint { font-size:12px; color:var(--muted); margin:12px 0 0; line-height:1.5; max-width:72ch; }
+  .filter { margin-bottom:12px; font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .wrap { overflow-x:auto; }
-  .todo { background:#fff8e1; }
-  tr.notstarted td { color:#9aa0ac; }
-  td.taux-bas { background:#ffc7ce; color:#9c0006; font-weight:bold; }
-  .course { border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; background:#fbfcfe; }
+  .todo { background:#fdf7e3; }
+  tr.notstarted td { color:var(--muted); }
+  td.taux-bas { background:var(--ko); color:#8a0f1a; font-weight:600; }
+  .course { border:1px solid var(--line); border-radius:var(--r-ctl); padding:12px; margin-bottom:12px; }
   .course .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:13px; }
-  .course label { font-size:12px; color:#444; display:block; margin:6px 0 3px; }
-  .msg { font-size:12px; color:#2a6b2a; margin-left:8px; }
-  .err { color:#9c0006; }
+  .course label { font-size:12px; color:var(--text-2); display:block; margin:8px 0 4px; }
+  .msg { font-size:12px; color:#23632f; }
+  .err { color:#8a0f1a; }
   .grow { flex:1; min-width:180px; }
   [hidden] { display:none !important; }
   /* téléphone : une carte par cours, le statut et le taux en premier */
   @media (max-width: 700px) {
     #summary, #summary tbody { display:block; }
     #summary tr:first-child { display:none; }
-    #summary tr { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:10px; }
+    #summary tr { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:var(--r-card); padding:8px 12px; margin-bottom:12px; }
     #summary tr.total { background:#f0f2f8; }
-    #summary td { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 12px; padding:4px; border:0; text-align:right; }
+    #summary td { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px; padding:4px; border:0; text-align:right; }
     #summary td::before { content:attr(data-l); text-align:left; color:#666; font-weight:normal; }
-    #summary td:first-child { order:-3; font-weight:bold; font-size:14px; border-bottom:1px solid var(--line); }
+    #summary td:first-child { order:-3; font-weight:600; font-size:15px; border-bottom:1px solid var(--line); }
     #summary td:first-child::before { content:none; }
     #summary td:last-child { order:-2; }
     #summary td:nth-child(8) { order:-1; }
@@ -70,7 +74,7 @@
 <main>
 
   <div class="card" id="setup">
-    <h2>1. Mes cours</h2>
+    <h2>Mes cours</h2>
     <div class="inputs" style="margin-bottom:12px">
       Seuil de présence requis : <input type="number" id="seuil" min="1" max="100" value="60"> %
       <span class="tag">À adapter à ton école (souvent 60 % ou 80 %).</span>
