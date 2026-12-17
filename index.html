@@ -62,8 +62,6 @@
     #summary td:first-child::before { content:none; }
     #summary td:last-child { order:-2; }
     #summary td:nth-child(9) { order:-1; }
-    #summary:not(.details) td:not(:first-child):not(:nth-child(2)):not(:last-child) { display:none; }
-    #summary:not(.details) tr.total { display:none; }
     #summary .rest { width:100%; }
   }
   .cache { position:absolute; width:1px; height:1px; opacity:0; }
@@ -73,9 +71,21 @@
   .annee summary { font-weight:600; border-bottom:1px solid var(--line); }
   .course label.choix { display:flex; gap:12px; align-items:center; margin:0; padding:12px 0; border-bottom:1px solid var(--line); font-size:15px; color:var(--text); cursor:pointer; }
   .choix input { width:28px; height:28px; flex:none; accent-color:var(--navy); }
-  #voirDetails { display:none; }
+  #voirDetails { width:100%; margin-top:12px; }
   #summary td:nth-child(2) { font-weight:600; }
-  @media (max-width: 700px) { #voirDetails { display:block; width:100%; } #summary td:nth-child(2) { justify-content:flex-start; text-align:left; } #summary td:nth-child(2)::before { content:none; } }
+  @media (max-width: 700px) { #summary td:nth-child(2) { justify-content:flex-start; text-align:left; } #summary td:nth-child(2)::before { content:none; } }
+  #fiches { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; margin-top:12px; }
+  button.fiche { display:flex; flex-direction:column; gap:8px; align-items:flex-start; text-align:left; padding:16px; border-color:var(--line); color:var(--text); border-radius:var(--r-card); font-size:15px; }
+  .seance { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .seance:last-child { border-bottom:0; }
+  .marques { display:flex; gap:8px; }
+  .marque { min-width:88px; min-height:44px; border-color:var(--line); }
+  .marque.pres[aria-pressed=true] { background:var(--ok); border-color:#23632f; font-weight:600; }
+  .marque.abs[aria-pressed=true] { background:var(--ko); border-color:#8a0f1a; font-weight:600; }
+  dialog { width:min(440px, calc(100% - 24px)); max-height:75vh; overflow:auto; border:1px solid var(--line); border-radius:var(--r-card); padding:0 16px 16px; color:var(--text); }
+  dialog::backdrop { background:rgba(29,34,51,.45); }
+  .tete { position:sticky; top:0; background:var(--surface); display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:16px; }
+  .tete h2 { margin:0; font-size:17px; color:var(--navy); }
 </style>
 </head>
 <body>
@@ -121,16 +131,24 @@
 
   <div id="tracker" hidden>
     <div class="card">
-      <h2>Synthèse</h2>
+      <h2 id="jourTitre">Aujourd’hui</h2>
+      <div id="jour"></div>
+    </div>
+
+    <div class="card">
+      <h2>Mes cours</h2>
       <div class="filter">
         <button id="editSetup">Modifier mes cours ou le seuil</button>
         <button id="agenda">Ajouter à mon agenda (.ics)</button>
         <span class="tag" id="seuilTxt"></span>
       </div>
       <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export.</p>
-      <div class="wrap"><table id="summary"></table></div>
+      <div id="fiches"></div>
       <button type="button" id="voirDetails">Voir tous les chiffres</button>
+      <div id="chiffres" hidden>
+      <div class="wrap"><table id="summary"></table></div>
       <p class="hint">Présences minimum = seuil × nombre de séances, arrondi au supérieur. « Présences à suivre » = présences qu'il te reste à obtenir. « Absences permises » = absences possibles sans passer sous le seuil. Une séance n'est comptée comme passée qu'après sa date.</p>
+      </div>
     </div>
 
     <div class="card" id="vacances" hidden>
@@ -138,8 +156,16 @@
       <div id="listeConges"></div>
     </div>
 
+    <dialog id="fiche">
+      <div class="tete"><h2 id="ficheTitre"></h2><button type="button" id="ficheFermer">Fermer</button></div>
+      <p id="ficheTxt"></p>
+      <div id="ficheSeances"></div>
+    </dialog>
+
     <div class="card">
-      <h2>Séances</h2>
+      <h2>Toutes les séances</h2>
+      <details>
+      <summary>Afficher la liste et la sauvegarde</summary>
       <div class="filter">
         Filtrer : <select id="filtre"></select>
         <button id="bk">Copier ma sauvegarde</button>
@@ -149,6 +175,7 @@
       </div>
       <div class="wrap"><table class="list-table" id="liste"></table></div>
       <p class="hint">Coche « Présent » ou « Absent » (exclusives). Une case vide = séance pas encore renseignée. Tout est enregistré dans ce navigateur, sur cet appareil uniquement : personne d'autre ne voit tes données. Pour passer sur un autre appareil, clique « Envoyer vers mon autre appareil » et ouvre-y le lien : c'est une copie, à refaire après des changements. Toute personne qui a ce lien voit tes présences. Sur iPhone, si tu utilises l'icône de l'écran d'accueil, copie le lien et colle-le avec « Restaurer une sauvegarde ».</p>
+      </details>
     </div>
   </div>
 
@@ -337,7 +364,9 @@ document.getElementById('cancelSetup').onclick = () => {
   show();
 };
 document.getElementById('voirDetails').onclick = e => {
-  e.target.textContent = document.getElementById('summary').classList.toggle('details') ? 'Cacher les chiffres' : 'Voir tous les chiffres';
+  const bloc = document.getElementById('chiffres');
+  bloc.hidden = !bloc.hidden;
+  e.target.textContent = bloc.hidden ? 'Voir tous les chiffres' : 'Cacher les chiffres';
 };
 document.getElementById('editSetup').onclick = () => { renderSetup(); document.getElementById('setup').hidden = false; document.getElementById('setup').scrollIntoView(); };
 
@@ -630,7 +659,7 @@ function render() {
   const rows = []; let T = { total: 0, pres: 0, abs: 0, avenir: 0, renseigner: 0 };
   for (const c of S.courses) {
     const ss = all.filter(s => s.cid === c.id);
-    const r = { name: c.name, total: ss.length, pres: 0, abs: 0, avenir: 0, renseigner: 0 };
+    const r = { cid: c.id, name: c.name, total: ss.length, pres: 0, abs: 0, avenir: 0, renseigner: 0 };
     for (const s of ss) {
       const v = S.att[s.k] || '';
       if (v === 'pres') r.pres++; else if (v === 'abs') r.abs++;
@@ -655,8 +684,11 @@ function render() {
       else { st = 'En cours'; cls = 'En'; }
       // une phrase à la place des chiffres ; pas pour le total, qui n'a pas de sens cours par cours
       const clair = r.total_ ? '' : st === 'Échec' ? 'Trop d’absences : le seuil n’est plus atteignable' : st === 'Acquis' ? 'C’est bon, tu as assez de présences' : absPerm ? 'Tu peux encore manquer ' + absPerm + ' fois' : 'Tu ne peux plus manquer';
+      Object.assign(r, { clair, st, cls });
       return `<tr class="${r.total_ ? 'total' : ''} ${notStarted ? 'notstarted' : ''}"><td>${esc(r.name)}</td><td>${clair}</td><td>${r.total}</td><td>${r.pres}</td><td>${r.abs}</td><td>${r.avenir}</td><td>${r.renseigner}</td><td>${min}</td><td class="${tcls}">${taux}</td><td>${aSuivre}</td><td>${absPerm}</td><td><span class="st ${cls}">${st}</span><div class="rest">${r.avenir} cours restant${r.avenir > 1 ? 's' : ''}</div></td></tr>`;
     }).join('');
+
+  renderFiches(rows.filter(r => !r.total_), all, today);
 
   // nom de la colonne sur chaque case, affiché par la vue téléphone
   const titres = [...document.querySelectorAll('#summary th')].map(th => th.textContent);
@@ -677,6 +709,47 @@ function render() {
         <td class="check"><input type="checkbox" data-k="${esc(s.k)}" data-v="abs" ${v === 'abs' ? 'checked' : ''}></td></tr>`;
     }).join('');
 }
+// Une séance avec ses deux boutons ; toucher le bouton actif l'efface.
+function ligneSeance(s, titre, today) {
+  const v = S.att[s.k] || '';
+  const bouton = (val, texte) => `<button type="button" class="marque ${val}" data-k="${esc(s.k)}" data-v="${val}" aria-pressed="${v === val}">${texte}</button>`;
+  return `<div class="seance"><span>${titre}</span>${s.d > today ? '<span class="tag">à venir</span>' : `<span class="marques">${bouton('pres', 'Présent')}${bouton('abs', 'Absent')}</span>`}</div>`;
+}
+const jourLong = iso => JOURS[dowOf(iso)] + ' ' + fmt(iso).slice(0, 5);
+const heuresDe = s => { const c = S.courses.find(x => x.id === s.cid); const h = c && c.heures && c.heures[dowOf(s.d)]; return h ? ' <span class="tag">' + esc(h.join(' à ')) + '</span>' : ''; };
+let ficheOuverte = null;
+
+function renderFiches(rows, all, today) {
+  const duJour = all.filter(s => s.d === today), prochain = all.find(s => s.d > today);
+  document.getElementById('jourTitre').textContent = 'Aujourd’hui, ' + jourLong(today).toLowerCase();
+  document.getElementById('jour').innerHTML = duJour.length
+    ? duJour.map(s => ligneSeance(s, esc(s.c) + heuresDe(s), today)).join('')
+    : `<p>Pas de cours aujourd’hui.${prochain ? ' Prochain : <b>' + esc(prochain.c) + '</b>, ' + jourLong(prochain.d).toLowerCase() + '.' : ''}</p>`;
+  document.getElementById('fiches').innerHTML = rows.map(r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${esc(r.name)}</b><span>${r.clair}</span><span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`).join('');
+  const r = rows.find(x => x.cid === ficheOuverte);
+  if (!r) return;
+  document.getElementById('ficheTitre').textContent = r.name;
+  document.getElementById('ficheTxt').textContent = r.clair;
+  document.getElementById('ficheSeances').innerHTML = all.filter(s => s.cid === r.cid).map(s => ligneSeance(s, jourLong(s.d), today)).join('');
+}
+document.addEventListener('click', e => {
+  const marque = e.target.closest('.marque'), fiche = e.target.closest('.fiche');
+  const dialogue = document.getElementById('fiche');
+  if (marque) {
+    const { k, v } = marque.dataset;
+    if (S.att[k] === v) delete S.att[k]; else S.att[k] = v;
+    save(); render();
+  }
+  if (fiche) {
+    ficheOuverte = +fiche.dataset.cid;
+    render(); dialogue.showModal();
+    // on arrive sur la dernière séance passée, pas sur septembre
+    const cochables = dialogue.querySelectorAll('.marques');
+    if (cochables.length) cochables[cochables.length - 1].scrollIntoView({ block: 'center' });
+  }
+  if (e.target.id === 'ficheFermer' || e.target === dialogue) dialogue.close();
+});
+
 function setupFilter() {
   const sel = document.getElementById('filtre'), cur = sel.value;
   sel.innerHTML = '<option value="all">Tous les cours</option>' + S.courses.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
