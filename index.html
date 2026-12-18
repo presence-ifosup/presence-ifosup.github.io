@@ -777,8 +777,8 @@ function renderFiches(rows, all, today) {
   document.getElementById('ficheTxt').textContent = r.clair;
   const saisie = document.getElementById('ficheExamen'), prevu = (S.examens || {})[r.cid] || '';
   if (saisie.value !== prevu) saisie.value = prevu;
-  document.getElementById('ficheChiffres').innerHTML = [['Présence', r.taux, r.tcls], ['Cours restants', r.avenir], ['Présences', r.pres + ' sur ' + r.min],
-    ['Absences', r.abs], ['Séances', r.total], ['À cocher', r.renseigner]]
+  document.getElementById('ficheChiffres').innerHTML = [['Présence', r.taux, r.tcls], ['Cours restants', r.avenir], ['Présences', r.pres + ' sur ' + r.total],
+    ['Absences', r.abs], ['Minimum exigé', r.min], ['À cocher', r.renseigner]]
     .map(([nom, valeur, classe]) => `<div class="${classe || ''}"><dt>${nom}</dt><dd>${valeur}</dd></div>`).join('');
   document.getElementById('ficheSeances').innerHTML = all.filter(s => s.cid === r.cid).map(s => ligneSeance(s, jourLong(s.d), today)).join('');
 }
