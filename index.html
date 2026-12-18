@@ -93,6 +93,8 @@
   #ficheChiffres dd { margin:0; color:var(--text); }
   #ficheChiffres .taux-bas, #ficheChiffres .taux-bas dd { background:var(--ko); color:#8a0f1a; font-weight:600; }
   .tete h2 { margin:0; font-size:17px; color:var(--navy); }
+  label.examen { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 8px; font-size:13px; }
+  .fiche .examen { font-size:13px; font-weight:600; color:var(--navy); }
 </style>
 </head>
 <body>
@@ -170,7 +172,8 @@
     <dialog id="fiche">
       <div class="tete"><div class="titre"><h2 id="ficheTitre"></h2><button type="button" id="ficheFermer">Fermer</button></div>
       <p id="ficheTxt"></p>
-      <dl id="ficheChiffres"></dl></div>
+      <dl id="ficheChiffres"></dl>
+      <label class="examen">Date de l’examen <input type="date" id="ficheExamen"></label></div>
       <div id="ficheSeances"></div>
     </dialog>
 
@@ -639,7 +642,7 @@ const FUSEAU_BRUXELLES = ['BEGIN:VTIMEZONE', 'TZID:Europe/Brussels',
   'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
   'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
   'END:VTIMEZONE'];
-function faireIcs(courses, conges = []) {
+function faireIcs(courses, conges = [], examens = {}) {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   const events = courses.flatMap(c => c.dates.flatMap(d => {
     const jour = d.replace(/-/g, ''), h = (c.heures || {})[dowOf(d)];
@@ -649,11 +652,14 @@ function faireIcs(courses, conges = []) {
   // journées entières ; dans un .ics, la date de fin est le lendemain du dernier jour
   const libres = conges.flatMap(c => ['BEGIN:VEVENT', 'UID:conge-' + c.debut.replace(/-/g, '') + '@feuille-de-presence', 'DTSTAMP:' + stamp,
     'DTSTART;VALUE=DATE:' + c.debut.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + isoOf(new Date(Date.parse(c.fin) + 86400000)).replace(/-/g, ''), 'SUMMARY:' + icsTexte(c.nom), 'TRANSP:TRANSPARENT', 'END:VEVENT']);
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Feuille de presence//FR', 'CALSCALE:GREGORIAN', ...FUSEAU_BRUXELLES, ...events, ...libres, 'END:VCALENDAR'].map(plier).join('\r\n') + '\r\n';
+  const jour = iso => iso.replace(/-/g, '');
+  const epreuves = courses.filter(c => examens[c.id]).flatMap(c => ['BEGIN:VEVENT', 'UID:examen-' + c.id + '@feuille-de-presence', 'DTSTAMP:' + stamp,
+    'DTSTART;VALUE=DATE:' + jour(examens[c.id]), 'DTEND;VALUE=DATE:' + jour(isoOf(new Date(Date.parse(examens[c.id]) + 86400000))), 'SUMMARY:' + icsTexte('Examen : ' + c.name), 'END:VEVENT']);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Feuille de presence//FR', 'CALSCALE:GREGORIAN', ...FUSEAU_BRUXELLES, ...events, ...libres, ...epreuves, 'END:VCALENDAR'].map(plier).join('\r\n') + '\r\n';
 }
 document.getElementById('agenda').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([faireIcs(S.courses, S.conges)], { type: 'text/calendar;charset=utf-8' }));
+  a.href = URL.createObjectURL(new Blob([faireIcs(S.courses, S.conges, S.examens)], { type: 'text/calendar;charset=utf-8' }));
   a.download = 'cours.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   document.getElementById('agendaAide').hidden = false;
@@ -735,6 +741,18 @@ const jourLong = iso => JOURS[dowOf(iso)] + ' ' + fmt(iso).slice(0, 5);
 const heuresDe = s => { const c = S.courses.find(x => x.id === s.cid); const h = c && c.heures && c.heures[dowOf(s.d)]; return h ? ' <span class="tag">' + esc(h.join(' à ')) + '</span>' : ''; };
 let ficheOuverte = null;
 
+function texteExamen(cid, today) {
+  const d = (S.examens || {})[cid];
+  if (!d) return '';
+  const n = Math.round((Date.parse(d) - Date.parse(today)) / 86400000);
+  return n < 0 ? 'Examen passé (' + fmt(d) + ')' : n === 0 ? 'Examen aujourd’hui' : 'Examen dans ' + n + ' jour' + (n > 1 ? 's' : '') + ' (' + fmt(d) + ')';
+}
+document.getElementById('ficheExamen').addEventListener('change', e => {
+  const { [ficheOuverte]: ancienne, ...autres } = S.examens || {};
+  S.examens = e.target.value ? { ...autres, [ficheOuverte]: e.target.value } : autres;
+  save(); render();
+});
+
 function renderFiches(rows, all, today) {
   const duJour = all.filter(s => s.d === today), prochain = all.find(s => s.d > today);
   document.getElementById('jourTitre').textContent = 'Aujourd’hui, ' + jourLong(today).toLowerCase();
@@ -745,7 +763,7 @@ function renderFiches(rows, all, today) {
   const heure = x => heureDebut(x.cid, x.d);
   const prochaine = new Map();
   all.forEach(x => { if (x.d >= today && !prochaine.has(x.cid)) prochaine.set(x.cid, x.d + ' ' + heure(x)); });
-  const carte = r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${esc(r.name)}</b><span>${r.clair}</span><span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`;
+  const carte = r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${esc(r.name)}</b><span>${r.clair}</span>${texteExamen(r.cid, today) ? '<span class="examen">' + texteExamen(r.cid, today) + '</span>' : ''}<span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`;
   const actifs = rows.filter(r => prochaine.has(r.cid)).sort((x, y) => prochaine.get(x.cid).localeCompare(prochaine.get(y.cid)));
   const finis = rows.filter(r => !prochaine.has(r.cid));
   const oublis = finis.reduce((n, r) => n + r.renseigner, 0);
@@ -757,6 +775,8 @@ function renderFiches(rows, all, today) {
   if (!r) return;
   document.getElementById('ficheTitre').textContent = r.name;
   document.getElementById('ficheTxt').textContent = r.clair;
+  const saisie = document.getElementById('ficheExamen'), prevu = (S.examens || {})[r.cid] || '';
+  if (saisie.value !== prevu) saisie.value = prevu;
   document.getElementById('ficheChiffres').innerHTML = [['Présence', r.taux, r.tcls], ['Cours restants', r.avenir], ['Présences', r.pres + ' sur ' + r.min],
     ['Absences', r.abs], ['Séances', r.total], ['À cocher', r.renseigner]]
     .map(([nom, valeur, classe]) => `<div class="${classe || ''}"><dt>${nom}</dt><dd>${valeur}</dd></div>`).join('');
@@ -816,7 +836,8 @@ function nettoyer(o) {
   const att = Object.fromEntries(Object.entries(o.att).filter(([, v]) => v === 'pres' || v === 'abs'));
   const seuil = Math.min(100, Math.max(1, Number(o.seuil) || 60));
   const conges = (Array.isArray(o.conges) ? o.conges : []).filter(c => c && typeof c.nom === 'string' && estDate(c.debut) && estDate(c.fin)).map(c => ({ nom: c.nom, debut: c.debut, fin: c.fin }));
-  return { seuil, nextId: Math.max(Number(o.nextId) || 1, ...courses.map(c => c.id + 1)), courses, att, conges };
+  const examens = Object.fromEntries(Object.entries(o.examens && typeof o.examens === 'object' ? o.examens : {}).filter(([cid, d]) => courses.some(c => String(c.id) === cid) && estDate(d)));
+  return { seuil, nextId: Math.max(Number(o.nextId) || 1, ...courses.map(c => c.id + 1)), courses, att, conges, examens };
 }
 
 async function passerDans(flux, octets) {
