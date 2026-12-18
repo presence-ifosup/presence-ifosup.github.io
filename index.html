@@ -74,6 +74,7 @@
   #voirDetails { width:100%; margin-top:12px; }
   #summary td:nth-child(2) { font-weight:600; }
   @media (max-width: 700px) { #summary td:nth-child(2) { justify-content:flex-start; text-align:left; } #summary td:nth-child(2)::before { content:none; } }
+  #fichesPassees { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; }
   #fiches { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; margin-top:12px; }
   button.fiche { display:flex; flex-direction:column; gap:8px; align-items:flex-start; text-align:left; padding:16px; border-color:var(--line); color:var(--text); border-radius:var(--r-card); font-size:15px; }
   .seance { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
@@ -150,6 +151,10 @@
       </div>
       <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export.</p>
       <div id="fiches"></div>
+      <details id="passes" hidden>
+        <summary id="passesTitre">Cours passés</summary>
+        <div id="fichesPassees"></div>
+      </details>
       <button type="button" id="voirDetails">Voir tous les chiffres</button>
       <div id="chiffres" hidden>
       <div class="wrap"><table id="summary"></table></div>
@@ -655,10 +660,14 @@ document.getElementById('agenda').onclick = () => {
 };
 
 // ---------- Suivi ----------
+function heureDebut(cid, d) {
+  const c = S.courses.find(x => x.id === cid); const h = c && c.heures && c.heures[dowOf(d)];
+  return h ? String(h[0]) : '99:99';
+}
 function sessions() {
   const out = [];
   S.courses.forEach(c => c.dates.forEach(d => out.push({ cid: c.id, c: c.name, d, k: c.id + '|' + d, j: JOURS[dowOf(d)] })));
-  return out.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  return out.sort((a, b) => (a.d + heureDebut(a.cid, a.d)).localeCompare(b.d + heureDebut(b.cid, b.d)));
 }
 function render() {
   const seuil = S.seuil / 100, today = todayIso(), all = sessions();
@@ -732,7 +741,18 @@ function renderFiches(rows, all, today) {
   document.getElementById('jour').innerHTML = duJour.length
     ? duJour.map(s => ligneSeance(s, esc(s.c) + heuresDe(s), today)).join('')
     : `<p>Pas de cours aujourd’hui.${prochain ? ' Prochain : <b>' + esc(prochain.c) + '</b>, ' + jourLong(prochain.d).toLowerCase() + '.' : ''}</p>`;
-  document.getElementById('fiches').innerHTML = rows.map(r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${esc(r.name)}</b><span>${r.clair}</span><span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`).join('');
+  // d'abord le cours qui revient le plus tôt ; les cours terminés sont rangés à part
+  const heure = x => heureDebut(x.cid, x.d);
+  const prochaine = new Map();
+  all.forEach(x => { if (x.d >= today && !prochaine.has(x.cid)) prochaine.set(x.cid, x.d + ' ' + heure(x)); });
+  const carte = r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${esc(r.name)}</b><span>${r.clair}</span><span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`;
+  const actifs = rows.filter(r => prochaine.has(r.cid)).sort((x, y) => prochaine.get(x.cid).localeCompare(prochaine.get(y.cid)));
+  const finis = rows.filter(r => !prochaine.has(r.cid));
+  const oublis = finis.reduce((n, r) => n + r.renseigner, 0);
+  document.getElementById('fiches').innerHTML = actifs.map(carte).join('');
+  document.getElementById('passes').hidden = !finis.length;
+  document.getElementById('passesTitre').textContent = 'Cours passés (' + finis.length + ')' + (oublis ? ', ' + oublis + ' à cocher' : '');
+  document.getElementById('fichesPassees').innerHTML = finis.map(carte).join('');
   const r = rows.find(x => x.cid === ficheOuverte);
   if (!r) return;
   document.getElementById('ficheTitre').textContent = r.name;
