@@ -95,14 +95,17 @@
   .tete h2 { margin:0; font-size:17px; color:var(--navy); }
   label.examen { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 8px; font-size:13px; }
   .fiche .examen { font-size:13px; font-weight:600; color:var(--navy); }
+  .barre { position:sticky; bottom:0; background:var(--surface); padding:12px 0; margin:0; border-top:1px solid var(--line); }
+  .cerr { margin:0 0 8px; font-size:13px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Feuille de présence</h1>
-  <p>Entre tes cours une fois : la page calcule ton pourcentage de présence, les absences qu'il te reste et les séances à suivre.</p>
+  <p>Entre tes cours une fois : la page calcule ton pourcentage de présence et les présences qu'il te faut encore.</p>
 </header>
 <main>
+  <p class="card err" id="alerteStock" role="alert" hidden><b>Tes données ne sont pas enregistrées.</b> Ce navigateur refuse de les garder (navigation privée ou mémoire pleine). Ouvre la page dans une fenêtre normale.</p>
 
   <div class="card" id="setup">
     <h2>Mes cours</h2>
@@ -126,15 +129,14 @@
       <b>Comment faire :</b> pour chaque cours, indique le nom, le jour de la semaine, la date de début et de fin, et les jours sans cours (congés), puis clique « Générer les dates ». Tu peux corriger la liste des dates à la main.
       Si tu as un agenda (Google Agenda, Apple Calendrier, Outlook), tu peux aussi l'exporter en fichier .ics et l'importer ici : chaque événement récurrent devient un cours.
     </p>
-    <div class="filter">
+    <div class="filter barre">
       <button class="primary" id="saveSetup">Enregistrer mes cours</button>
       <button type="button" id="cancelSetup" hidden>Annuler</button>
+      <span class="msg" id="setupMsg"></span>
     </div>
     </details>
     <div class="filter">
-      <button type="button" id="cancelSetup" hidden>Annuler</button>
       <button type="button" id="coller">J'ai un lien de transfert</button>
-      <span class="msg" id="setupMsg"></span>
     </div>
   </div>
 
@@ -194,6 +196,7 @@
     </div>
   </div>
 
+  <p class="hint">Outil non officiel, fait par un étudiant. Seules les présences enregistrées par l'école comptent : en cas de doute, demande au secrétariat.</p>
 </main>
 
 <script>
@@ -204,7 +207,11 @@ try {
   const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (raw && Array.isArray(raw.courses)) S = Object.assign(S, raw);
 } catch (e) {}
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  let refuse = false;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.error(e); refuse = true; }
+  document.getElementById('alerteStock').hidden = !refuse;
+}
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -215,13 +222,18 @@ function dowOf(iso) { const [y, m, d] = iso.split('-').map(Number); return new D
 function minFor(total, seuil) { return Math.ceil(Math.round(total * seuil * 1000) / 1000 - 1e-9); }
 
 // "24/09/2026, 2026-10-01 ..." -> ['2026-09-24', '2026-10-01']
+const dateReelle = iso => { const t = Date.parse(iso + 'T00:00:00Z'); return !isNaN(t) && isoOf(new Date(t)) === iso; };
+// Ce qui reste du texte une fois les dates valables retirées : une faute de frappe, si ce n'est pas vide.
+function texteNonLu(text) {
+  return (text || '').replace(/(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/g, d => parseDates(d).length ? '' : d).replace(/^[\s,;]+|[\s,;]+$/g, '').replace(/[\s,;]+/g, ' ');
+}
 function parseDates(text) {
   const out = new Set();
   const re = /(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/g;
   let m;
   while ((m = re.exec(text || ''))) {
     const iso = m[1] ? m[1] + '-' + m[2] + '-' + m[3] : m[6] + '-' + pad(+m[5]) + '-' + pad(+m[4]);
-    out.add(iso);
+    if (dateReelle(iso)) out.add(iso);
   }
   return [...out].sort();
 }
@@ -284,13 +296,22 @@ function parseIcs(text) {
 }
 
 // ---------- Formulaire de configuration ----------
+// Code IFOSUP d'un cours : gardé à part, ou relu dans le nom pour les anciennes sauvegardes.
+function codeDe(c) {
+  if (c.code) return c.code;
+  const fin = (String(c.name || '').match(/\(([^()]+)\)$/) || [, String(c.name || '')])[1];
+  return CODE_COURS.test(fin) ? fin : '';
+}
 function courseCard(c) {
   const id = c.id;
-  return `<div class="course" data-cid="${id}" data-heures="${esc(JSON.stringify(c.heures || {}))}">
+  return `<div class="course" data-cid="${id}" data-code="${esc(codeDe(c))}" data-heures="${esc(JSON.stringify(c.heures || {}))}">
     <div class="row">
       <input type="text" class="cname grow" placeholder="Nom du cours" value="${esc(c.name || '')}">
       <button class="danger delCourse" type="button">Supprimer</button>
     </div>
+    <p class="err cerr" hidden></p>
+    <details class="cdetail"${(c.dates || []).length ? '' : ' open'}>
+    <summary>${(c.dates || []).length ? 'Dates (' + c.dates.length + ' séances)' : 'Dates'}</summary>
     <label>Dates des séances (une par ligne ou séparées par des virgules, format jj/mm/aaaa)</label>
     <textarea class="cdates">${esc((c.dates || []).map(fmt).join(', '))}</textarea>
     <label>Aide pour générer les dates</label>
@@ -302,6 +323,7 @@ function courseCard(c) {
       <span class="grow">Jours sans cours (congés, jours fériés) : <input type="text" class="gskip" style="width:100%" placeholder="ex. 01/11/2026, 25/12/2026"></span>
       <button class="gen" type="button">Générer les dates</button>
     </div>
+    </details>
   </div>`;
 }
 function renderSetup() {
@@ -310,6 +332,7 @@ function renderSetup() {
   const list = S.courses.length ? S.courses : [{ id: S.nextId++, name: '', dates: [] }];
   box.innerHTML = list.map(courseCard).join('');
   document.getElementById('manuel').open = S.courses.length > 0;
+  document.querySelector('#manuel > summary').textContent = S.courses.length ? 'Mes cours enregistrés' : 'Pas de PDF ? Remplir à la main';
   // rien à retrouver au premier lancement : pas d'annulation
   document.getElementById('cancelSetup').hidden = !S.courses.length;
 }
@@ -320,9 +343,22 @@ function readSetup() {
     const dates = parseDates(el.querySelector('.cdates').value);
     const id = +el.dataset.cid;
     const heures = JSON.parse(el.dataset.heures || '{}');
-    if (name && dates.length) cs.push({ id, name, dates, heures });
+    const code = el.dataset.code;
+    if (name && dates.length) cs.push({ id, name, dates, heures, ...(code ? { code } : {}) });
   });
   return cs;
+}
+// Un cours incomplet bloque l'enregistrement au lieu de disparaître.
+function cartesFautives() {
+  return [...document.querySelectorAll('#courses .course')].filter(el => {
+    const nom = el.querySelector('.cname').value.trim(), texte = el.querySelector('.cdates').value.trim();
+    const nonLu = texteNonLu(texte);
+    const faute = !nom && !texte ? '' : !nom ? 'Il manque le nom de ce cours.' : nonLu ? 'Date non comprise : « ' + nonLu.slice(0, 60) + ' ». Écris-la comme 25/09/2026.' : !texte ? 'Il manque les dates de ce cours.' : '';
+    const zone = el.querySelector('.cerr');
+    zone.textContent = faute; zone.hidden = !faute;
+    if (faute) el.querySelector('.cdetail').open = true;
+    return faute;
+  });
 }
 function addCourseCard(c) {
   const div = document.createElement('div');
@@ -363,13 +399,21 @@ document.getElementById('icsFile').addEventListener('change', async e => {
 document.getElementById('saveSetup').onclick = () => {
   // les cours cochés dans le PDF mais pas encore ajoutés le sont ici
   if (document.querySelector('#pdfVerif:not([hidden]) .pdfChoix:checked')) document.getElementById('pdfAjouter').click();
-  const cs = readSetup(); const msg = document.getElementById('setupMsg');
+  const msg = document.getElementById('setupMsg'), fautives = cartesFautives();
+  if (fautives.length) {
+    document.getElementById('manuel').open = true;
+    msg.className = 'msg err'; msg.textContent = 'Pas encore enregistré : corrige le cours signalé en rouge.';
+    fautives[0].scrollIntoView({ block: 'center' });
+    return;
+  }
+  const cs = readSetup();
   if (!cs.length) { msg.className = 'msg err'; msg.textContent = 'Ajoute au moins un cours avec un nom et des dates.'; return; }
   S.seuil = Math.min(100, Math.max(1, Number(document.getElementById('seuil').value) || 60));
   S.courses = cs;
   // nettoyer les coches de séances qui n'existent plus
   const valid = new Set(cs.flatMap(c => c.dates.map(d => c.id + '|' + d)));
   Object.keys(S.att).forEach(k => { if (!valid.has(k)) delete S.att[k]; });
+  S.examens = Object.fromEntries(Object.entries(S.examens || {}).filter(([cid]) => cs.some(c => String(c.id) === cid)));
   save(); msg.textContent = '';
   show();
 };
@@ -383,7 +427,7 @@ document.getElementById('voirDetails').onclick = e => {
   bloc.hidden = !bloc.hidden;
   e.target.textContent = bloc.hidden ? 'Voir tous les chiffres' : 'Cacher les chiffres';
 };
-document.getElementById('editSetup').onclick = () => { renderSetup(); document.getElementById('setup').hidden = false; document.getElementById('setup').scrollIntoView(); };
+document.getElementById('editSetup').onclick = () => { renderSetup(); document.getElementById('setup').hidden = false; document.getElementById('tracker').hidden = true; window.scrollTo(0, 0); };
 
 // ---------- Lecture du PDF d'horaire (IFOSUP) ----------
 // La grille est dessinée en rectangles : on lit leurs positions exactes, sans analyser de pixels.
@@ -561,7 +605,9 @@ async function lireHoraire(octets, lib) {
 let pdfPages = [];
 const congesDe = pages => periodes(pages.flatMap(p => p.conges));
 const fermerVerif = () => { document.getElementById('pdfVerif').hidden = true; pdfPages = []; };
-const nomCours = c => c.nom ? c.nom + ' (' + c.code + ')' : c.code;
+// Codes présents dans la grille mais absents de la légende du PDF 2026-2027.
+const NOMS_CONNUS = { '5IST4-1': 'Eléments de statistiques', '5LAS4-1': 'Anglais en situation UE4', '5LAS5-1': 'Anglais en situation UE5' };
+const nomCours = c => { const nom = c.nom || NOMS_CONNUS[c.code]; return nom ? nom + ' (' + c.code + ')' : c.code; };
 
 function renderVerif() {
   const box = document.getElementById('pdfVerif');
@@ -579,14 +625,18 @@ function ajouterCoursPdf(choisis) {
   const parNom = new Map();
   for (const c of choisis) {
     const deja = parNom.get(nomCours(c));
-    parNom.set(nomCours(c), deja ? { dates: [...new Set([...deja.dates, ...c.dates])].sort(), heures: { ...deja.heures, ...c.heures } } : { dates: c.dates, heures: c.heures });
+    parNom.set(nomCours(c), deja ? { dates: [...new Set([...deja.dates, ...c.dates])].sort(), heures: { ...deja.heures, ...c.heures }, code: c.code } : { dates: c.dates, heures: c.heures, code: c.code });
   }
   const cartes = [...document.querySelectorAll('#courses .course')];
   cartes.filter(el => !el.querySelector('.cname').value.trim() && !el.querySelector('.cdates').value.trim()).forEach(el => el.remove());
   for (const [name, infos] of parNom) {
-    const ancienne = cartes.find(el => el.querySelector('.cname').value.trim() === name);
+    const nomDe = el => el.querySelector('.cname').value.trim();
+    const memesDates = el => parseDates(el.querySelector('.cdates').value).join() === infos.dates.join();
+    const ancienne = cartes.find(el => el.dataset.code === infos.code) || cartes.find(el => nomDe(el) === name) || cartes.find(el => !el.dataset.code && memesDates(el));
+    // un nom choisi par l'étudiant est gardé ; un nom venu du PDF est mis à jour
+    const perso = ancienne && nomDe(ancienne) && nomDe(ancienne) !== infos.code && !nomDe(ancienne).endsWith('(' + infos.code + ')');
     const div = document.createElement('div');
-    div.innerHTML = courseCard({ id: ancienne ? +ancienne.dataset.cid : S.nextId++, name, ...infos });
+    div.innerHTML = courseCard({ id: ancienne ? +ancienne.dataset.cid : S.nextId++, ...infos, name: perso ? nomDe(ancienne) : name });
     if (ancienne) ancienne.replaceWith(div.firstElementChild); else document.getElementById('courses').appendChild(div.firstElementChild);
   }
   return parNom.size;
@@ -675,7 +725,9 @@ function sessions() {
   S.courses.forEach(c => c.dates.forEach(d => out.push({ cid: c.id, c: c.name, d, k: c.id + '|' + d, j: JOURS[dowOf(d)] })));
   return out.sort((a, b) => (a.d + heureDebut(a.cid, a.d)).localeCompare(b.d + heureDebut(b.cid, b.d)));
 }
+let jourAffiche = '';
 function render() {
+  jourAffiche = todayIso();
   const seuil = S.seuil / 100, today = todayIso(), all = sessions();
   document.getElementById('seuilTxt').textContent = 'Seuil actuel : ' + S.seuil + ' %';
   const rows = []; let T = { total: 0, pres: 0, abs: 0, avenir: 0, renseigner: 0 };
@@ -705,7 +757,8 @@ function render() {
       else if (r.pres >= min) { st = 'Acquis'; cls = 'Acquis'; }
       else { st = 'En cours'; cls = 'En'; }
       // une phrase à la place des chiffres ; pas pour le total, qui n'a pas de sens cours par cours
-      const clair = r.total_ ? '' : st === 'Échec' ? 'Trop d’absences : le seuil n’est plus atteignable' : st === 'Acquis' ? 'C’est bon, tu as assez de présences' : absPerm ? 'Tu peux encore manquer ' + absPerm + ' fois' : 'Tu ne peux plus manquer';
+      const reste = 'Encore ' + aSuivre + (aSuivre > 1 ? ' présences nécessaires' : ' présence nécessaire');
+      const clair = r.total_ ? '' : st === 'Échec' ? 'Trop d’absences : le seuil n’est plus atteignable' : st === 'Acquis' ? 'Minimum atteint, continue à venir' : absPerm ? reste : reste + ', plus aucune absence possible';
       Object.assign(r, { clair, st, cls, min, taux, tcls });
       return `<tr class="${r.total_ ? 'total' : ''} ${notStarted ? 'notstarted' : ''}"><td>${esc(r.name)}</td><td>${clair}</td><td>${r.total}</td><td>${r.pres}</td><td>${r.abs}</td><td>${r.avenir}</td><td>${r.renseigner}</td><td>${min}</td><td class="${tcls}">${taux}</td><td>${aSuivre}</td><td>${absPerm}</td><td><span class="st ${cls}">${st}</span><div class="rest">${r.avenir} cours restant${r.avenir > 1 ? 's' : ''}</div></td></tr>`;
     }).join('');
@@ -831,7 +884,7 @@ function nettoyer(o) {
   const courses = o.courses.map(c => {
     if (!Number.isInteger(c.id) || typeof c.name !== 'string' || !Array.isArray(c.dates) || !c.dates.every(estDate)) throw new Error('cours');
     const heures = Object.fromEntries(Object.entries(c.heures || {}).filter(([j, h]) => /^[0-6]$/.test(j) && Array.isArray(h) && h.length === 2 && h.every(estHeure)));
-    return { id: c.id, name: c.name, dates: c.dates, heures };
+    return { id: c.id, name: c.name, dates: c.dates, heures, ...(CODE_COURS.test(c.code) ? { code: c.code } : {}) };
   });
   const att = Object.fromEntries(Object.entries(o.att).filter(([, v]) => v === 'pres' || v === 'abs'));
   const seuil = Math.min(100, Math.max(1, Number(o.seuil) || 60));
@@ -907,6 +960,11 @@ function show() {
   if (has) { setupFilter(); render(); } else renderSetup();
 }
 show();
+// page restée ouverte : « Aujourd'hui » suit la date de l'appareil
+const suivreDate = () => { if (S.courses.length && !document.hidden && jourAffiche !== todayIso()) render(); };
+document.addEventListener('visibilitychange', suivreDate);
+window.addEventListener('pageshow', suivreDate);
+setInterval(suivreDate, 60000);
 recevoirLien();
 </script>
 <!-- pdf.js 3.11.174 (Mozilla, licence Apache 2.0), intégré pour fonctionner sans internet. Ne pas modifier. -->
