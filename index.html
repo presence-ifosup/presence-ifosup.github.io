@@ -153,7 +153,7 @@
         <button id="agenda">Ajouter à mon agenda (.ics)</button>
         <span class="tag" id="seuilTxt"></span>
       </div>
-      <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export.</p>
+      <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export. <b>Examens :</b> les dates que tu as saisies sont incluses, avec une alerte une semaine avant et la veille à 18 h. Google Agenda peut ignorer ces alertes : vérifie sur l'événement. Si tu ajoutes une date d'examen, refais l'export.</p>
       <div id="fiches"></div>
       <details id="passes" hidden>
         <summary id="passesTitre">Cours passés</summary>
@@ -703,8 +703,11 @@ function faireIcs(courses, conges = [], examens = {}) {
   const libres = conges.flatMap(c => ['BEGIN:VEVENT', 'UID:conge-' + c.debut.replace(/-/g, '') + '@feuille-de-presence', 'DTSTAMP:' + stamp,
     'DTSTART;VALUE=DATE:' + c.debut.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + isoOf(new Date(Date.parse(c.fin) + 86400000)).replace(/-/g, ''), 'SUMMARY:' + icsTexte(c.nom), 'TRANSP:TRANSPARENT', 'END:VEVENT']);
   const jour = iso => iso.replace(/-/g, '');
+  // l'événement commence à minuit : -P7DT6H = une semaine avant à 18 h, -PT6H = la veille à 18 h
+  const alerte = (avant, texte) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTexte(texte), 'TRIGGER:' + avant, 'END:VALARM'];
   const epreuves = courses.filter(c => examens[c.id]).flatMap(c => ['BEGIN:VEVENT', 'UID:examen-' + c.id + '@feuille-de-presence', 'DTSTAMP:' + stamp,
-    'DTSTART;VALUE=DATE:' + jour(examens[c.id]), 'DTEND;VALUE=DATE:' + jour(isoOf(new Date(Date.parse(examens[c.id]) + 86400000))), 'SUMMARY:' + icsTexte('Examen : ' + c.name), 'END:VEVENT']);
+    'DTSTART;VALUE=DATE:' + jour(examens[c.id]), 'DTEND;VALUE=DATE:' + jour(isoOf(new Date(Date.parse(examens[c.id]) + 86400000))), 'SUMMARY:' + icsTexte('Examen : ' + c.name),
+    ...alerte('-P7DT6H', 'Examen dans une semaine : ' + c.name), ...alerte('-PT6H', 'Examen demain : ' + c.name), 'END:VEVENT']);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Feuille de presence//FR', 'CALSCALE:GREGORIAN', ...FUSEAU_BRUXELLES, ...events, ...libres, ...epreuves, 'END:VCALENDAR'].map(plier).join('\r\n') + '\r\n';
 }
 document.getElementById('agenda').onclick = () => {
