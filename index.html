@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feuille de présence</title>
+<meta name="description" content="Importe ton horaire, coche tes présences et vois combien il t'en faut encore pour chaque cours. Gratuit, sans compte.">
+<meta property="og:title" content="Feuille de présence IFOSUP">
+<meta property="og:description" content="Importe ton horaire, coche tes présences et vois combien il t'en faut encore. Gratuit, sans compte.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://presence-ifosup.github.io/">
+<meta name="theme-color" content="#1f2d55">
+<!-- ouverte depuis l'écran d'accueil, la page est une vraie appli : Safari n'efface alors pas ses données -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Présences">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAtKADAAQAAAABAAAAtAAAAABW1ZZ5AAAD/ElEQVR4Ae2UwQ3CUBTDKIswAeOwJON0AjYpO/RiR/K/P8VKrH+83p/H3fc7v3dPuxto4DnAGCLUQHJAxS/EJsfCShBjckDFL8Qmx8JKEGNyQMUvxCbHwkoQY3JAxS/EJsfCShBjckDFL8Qmx8JKEGNyQMUvxCbHwkoQY3JAxS/EJsfCShBjckDFL8Qmx8JKEGNyQMUvxCbHwkoQ43FdFxRdrL2Bfg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8yQGWb49ODvtCIF9ygOXbo5PDvhDIlxxg+fbo5LAvBPIlB1i+PTo57AuBfMkBlm+PTg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8yQGWb49ODvtCIF9ygOXbo5PDvhDIlxxg+fbo5LAvBPIlB1i+PTo57AuBfMkBlm+PTg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8yQGWb49ODvtCIF9ygOXbo5PDvhDIlxxg+fbo5LAvBPIlB1i+PTo57AuBfMkBlm+PTg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8yQGWb49ODvtCIF9ygOXbo5PDvhDIlxxg+fbo5LAvBPIlB1i+PTo57AuBfMkBlm+PTg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8yQGWb49ODvtCIF9ygOXbo5PDvhDIlxxg+fbo5LAvBPIlB1i+PTo57AuBfMkBlm+PTg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8yQGWb49ODvtCIF9ygOXbo5PDvhDIlxxg+fbo5LAvBPIlB1i+PTo57AuBfMkBlm+PTg77QiBfcoDl26OTw74QyJccYPn26OSwLwTyJQdYvj06OewLgXzJAZZvj04O+0IgX3KA5dujk8O+EMiXHGD59ujksC8E8iUHWL49OjnsC4F8f7T2B2G/5FgdAAAAAElFTkSuQmCC">
+<link rel="apple-touch-icon" href="icone.png">
 <style>
   :root { --navy:#1f2d55; --line:#e1e4ed; --ok:#d5eedb; --ko:#f8d7da; --mid:#faedbb; --bg:#f7f8fb; --surface:#fff; --soft:#f0f2f8;
     --text:#1d2233; --text-2:#4a5068; --muted:#666c82; --r-card:12px; --r-ctl:8px; }
@@ -97,20 +109,42 @@
   .fiche .examen { font-size:13px; font-weight:600; color:var(--navy); }
   .barre { position:sticky; bottom:0; background:var(--surface); padding:12px 0; margin:0; border-top:1px solid var(--line); }
   .cerr { margin:0 0 8px; font-size:13px; }
+  .code { font-size:12px; font-weight:normal; color:var(--muted); white-space:nowrap; }
+  #jour p { margin:0; }
+  #oublis { margin-top:12px; border-top:1px solid var(--line); }
+  #oublis summary { padding-top:12px; font-weight:600; color:var(--navy); }
+  .seance > span:first-child { flex:1; min-width:100px; }
+  .reglages { margin:16px 0 0; }
+  .large { width:100%; min-height:44px; margin:0 0 12px; }
+  .iphone { border-color:#d9b53a; background:#fdf7e3; }
+  .iphone ol { margin:8px 0 12px; padding-left:20px; }
+  .iphone li { margin-bottom:8px; }
+  /* sous 16 px, l'iPhone zoome tout seul quand on touche un champ */
+  @media (max-width: 700px) { input[type=number], input[type=text], input[type=date], select, textarea { font-size:16px; }
+    #jour .seance > span:first-child, #oublisListe .seance > span:first-child { flex-basis:100%; }
+    #jour .marques, #oublisListe .marques { width:100%; }
+    #jour .marque, #oublisListe .marque { flex:1; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Feuille de présence</h1>
-  <p>Entre tes cours une fois : la page calcule ton pourcentage de présence et les présences qu'il te faut encore.</p>
+  <p id="sousTitre">Importe ton horaire une fois. La page te dit ensuite combien de présences il te faut encore.</p>
 </header>
 <main>
   <p class="card err" id="alerteStock" role="alert" hidden><b>Tes données ne sont pas enregistrées.</b> Ce navigateur refuse de les garder (navigation privée ou mémoire pleine). Ouvre la page dans une fenêtre normale.</p>
+
+  <div class="card iphone" id="iphoneDebut" hidden>
+    <h2>Sur iPhone, commence par ceci</h2>
+    <ol><li>Dans Safari, touche <b>Partager</b> (parfois caché sous « ··· »), puis <b>Sur l’écran d’accueil</b>.</li><li>Ouvre l’icône « Présences » et continue là-bas.</li></ol>
+    <span class="tag">Sinon, Safari peut effacer tes présences si tu n’ouvres pas la page pendant une semaine.</span>
+  </div>
 
   <div class="card" id="setup">
     <h2>Mes cours</h2>
     <label class="gros" for="pdfFile">Choisir le PDF de mon horaire</label>
     <input type="file" id="pdfFile" class="cache" accept=".pdf,application/pdf">
+    <p class="hint" style="margin-top:0">L’horaire en PDF donné par l’école. Il reste sur ton appareil, rien n’est envoyé.</p>
     <p class="msg" id="pdfMsg"></p>
     <div id="pdfVerif" class="course" hidden></div>
     <details id="manuel">
@@ -136,7 +170,7 @@
     </div>
     </details>
     <div class="filter">
-      <button type="button" id="coller">J'ai un lien de transfert</button>
+      <button type="button" id="coller">J'ai un lien ou une sauvegarde</button>
     </div>
   </div>
 
@@ -144,16 +178,20 @@
     <div class="card">
       <h2 id="jourTitre">Aujourd’hui</h2>
       <div id="jour"></div>
+      <details id="oublis" hidden><summary id="oublisTitre"></summary><div id="oublisListe"></div></details>
+    </div>
+
+    <div class="card iphone" id="iphoneSuite" hidden>
+      <h2>À faire une fois sur iPhone</h2>
+      <p style="margin:0">Safari peut effacer tes présences si tu n’ouvres pas la page pendant une semaine. L’icône sur l’écran d’accueil les protège.</p>
+      <ol><li><button type="button" id="iphoneCopier">Copier mes présences</button> <span class="msg" id="iphoneMsg"></span></li>
+      <li>Touche <b>Partager</b> (parfois caché sous « ··· »), puis <b>Sur l’écran d’accueil</b>.</li>
+      <li>Ouvre l’icône « Présences », touche <b>J’ai un lien ou une sauvegarde</b> et colle.</li></ol>
+      <button type="button" id="iphoneMasquer">Ne plus afficher</button>
     </div>
 
     <div class="card">
       <h2>Mes cours</h2>
-      <div class="filter">
-        <button id="editSetup">Modifier mes cours ou le seuil</button>
-        <button id="agenda">Ajouter à mon agenda (.ics)</button>
-        <span class="tag" id="seuilTxt"></span>
-      </div>
-      <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export. <b>Examens :</b> les dates que tu as saisies sont incluses, avec une alerte une semaine avant et la veille à 18 h. Google Agenda peut ignorer ces alertes : vérifie sur l'événement. Si tu ajoutes une date d'examen, refais l'export.</p>
       <div id="fiches"></div>
       <details id="passes" hidden>
         <summary id="passesTitre">Cours passés</summary>
@@ -164,6 +202,12 @@
       <div class="wrap"><table id="summary"></table></div>
       <p class="hint">Présences minimum = seuil × nombre de séances, arrondi au supérieur. « Présences à suivre » = présences qu'il te reste à obtenir. « Absences permises » = absences possibles sans passer sous le seuil. Une séance n'est comptée comme passée qu'après sa date.</p>
       </div>
+      <div class="filter reglages">
+        <button id="editSetup">Modifier mes cours ou le seuil</button>
+        <button id="agenda">Ajouter à mon agenda (.ics)</button>
+        <span class="tag" id="seuilTxt"></span>
+      </div>
+      <p class="hint" id="agendaAide" hidden><b>Google Agenda (sur ordinateur) :</b> crée d'abord un agenda « Cours » (tu pourras le supprimer d'un coup), puis Paramètres → Importer et exporter → choisis le fichier <b>cours.ics</b> et l'agenda « Cours ». <b>iPhone ou Mac :</b> ouvre le fichier, l'application Calendrier propose d'ajouter les séances. Si ton horaire change, réimporte le PDF puis refais l'export. <b>Examens :</b> les dates que tu as saisies sont incluses, avec une alerte une semaine avant et la veille à 18 h. Google Agenda peut ignorer ces alertes : vérifie sur l'événement. Si tu ajoutes une date d'examen, refais l'export.</p>
     </div>
 
     <div class="card" id="vacances" hidden>
@@ -175,7 +219,8 @@
       <div class="tete"><div class="titre"><h2 id="ficheTitre"></h2><button type="button" id="ficheFermer">Fermer</button></div>
       <p id="ficheTxt"></p>
       <dl id="ficheChiffres"></dl>
-      <label class="examen">Date de l’examen <input type="date" id="ficheExamen"></label></div>
+      <label class="examen">Date de l’examen <input type="date" id="ficheExamen"></label>
+      <button type="button" class="large" id="toutPresent" hidden></button></div>
       <div id="ficheSeances"></div>
     </dialog>
 
@@ -432,6 +477,8 @@ document.getElementById('editSetup').onclick = () => { renderSetup(); document.g
 // ---------- Lecture du PDF d'horaire (IFOSUP) ----------
 // La grille est dessinée en rectangles : on lit leurs positions exactes, sans analyser de pixels.
 const CODE_COURS = /^\d[A-Z]{2,4}\d?-\d[A-Z]?$/;
+// nom échappé, avec le code du cours en petit et jamais coupé en fin de ligne
+const nomHtml = nom => esc(nom).replace(/ \((\d[A-Z]{2,4}\d?-\d[A-Z]?)\)$/, ' <span class="code">$1</span>');
 const JOUR_PDF = { lun: 1, mar: 2, mer: 3, jeu: 4, ven: 5, sam: 6 };
 const BLEU_CONGE = '30,45,85';
 const NEUTRES = new Set(['255,255,255', '217,217,217', BLEU_CONGE]);
@@ -612,9 +659,10 @@ const nomCours = c => { const nom = c.nom || NOMS_CONNUS[c.code]; return nom ? n
 function renderVerif() {
   const box = document.getElementById('pdfVerif');
   box.innerHTML = '<p><b>Touche ton année, puis coche tes cours.</b></p>' +
-    pdfPages.map((p, i) => `<details class="annee"><summary>${esc(p.titre)}</summary>` +
+    pdfPages.map((p, i) => `<details class="annee"${pdfPages.length === 1 ? ' open' : ''}><summary>${esc(p.titre)}</summary>` +
       p.alertes.map(a => `<p class="err">${esc(a)}</p>`).join('') +
-      p.cours.map((c, j) => `<label class="choix"><input type="checkbox" class="pdfChoix" data-p="${i}" data-c="${j}"><span>${esc(nomCours(c))}<br><span class="tag">${esc([...new Set(c.dates.map(d => JOURS[dowOf(d)]))].join(' et '))}, ${c.dates.length} séances</span></span></label>`).join('') +
+      `<button type="button" class="large toutAnnee" style="margin-top:12px">Cocher les ${p.cours.length} cours</button>` +
+      p.cours.map((c, j) => `<label class="choix"><input type="checkbox" class="pdfChoix" data-p="${i}" data-c="${j}"><span>${nomHtml(nomCours(c))}<br><span class="tag">${esc([...new Set(c.dates.map(d => JOURS[dowOf(d)]))].join(' et '))}, ${c.dates.length} séances</span></span></label>`).join('') +
       '</details>').join('') +
     '<button type="button" class="primary gros" id="pdfAjouter">Valider mes cours</button><div class="row"><button type="button" id="pdfAnnuler">Annuler</button></div>';
   box.hidden = false;
@@ -661,11 +709,20 @@ document.getElementById('pdfFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 document.getElementById('pdfVerif').addEventListener('change', () => {
+  document.querySelectorAll('#pdfVerif .annee').forEach(a => {
+    const cases = [...a.querySelectorAll('.pdfChoix')];
+    a.querySelector('.toutAnnee').textContent = cases.every(x => x.checked) ? 'Tout décocher' : 'Cocher les ' + cases.length + ' cours';
+  });
   const n = document.querySelectorAll('.pdfChoix:checked').length;
   document.getElementById('pdfAjouter').textContent = n ? 'Valider mes cours (' + n + ')' : 'Valider mes cours';
 });
 document.getElementById('pdfVerif').addEventListener('click', e => {
   if (e.target.id === 'pdfAnnuler') fermerVerif();
+  if (e.target.classList.contains('toutAnnee')) {
+    const cases = [...e.target.closest('.annee').querySelectorAll('.pdfChoix')], cocher = !cases.every(x => x.checked);
+    cases.forEach(x => { x.checked = cocher; });
+    cases[0].dispatchEvent(new Event('change', { bubbles: true }));
+  }
   if (e.target.id !== 'pdfAjouter') return;
   const choisis = [...document.querySelectorAll('.pdfChoix:checked')].map(x => pdfPages[x.dataset.p].cours[x.dataset.c]);
   const msg = document.getElementById('pdfMsg');
@@ -809,17 +866,48 @@ document.getElementById('ficheExamen').addEventListener('change', e => {
   save(); render();
 });
 
+function texteSansCours(today) {
+  const conge = (S.conges || []).find(c => c.debut <= today && today <= c.fin);
+  if (!conge) return 'Pas de cours aujourd’hui.';
+  return conge.nom + (conge.fin > today ? ' jusqu’au ' + jourLong(conge.fin).toLowerCase() : ' aujourd’hui') + '.';
+}
+const aHeure = s => { const h = heureDebut(s.cid, s.d); return h === '99:99' ? '' : ' à ' + esc(h); };
+
+// Séances passées jamais cochées, tous cours confondus. Tant que la liste est ouverte, une séance
+// qu'on vient de cocher y reste : sinon la suivante glisse sous le doigt et on ne peut pas corriger.
+let oublisVus = new Set();
+function renderOublis(all, today) {
+  const bloc = document.getElementById('oublis');
+  const manque = s => s.d < today && !S.att[s.k];
+  const liste = all.filter(s => manque(s) || (bloc.open && s.d < today && oublisVus.has(s.k))).reverse();
+  const n = all.filter(manque).length;
+  if (bloc.open) oublisVus = new Set(liste.map(s => s.k));
+  bloc.hidden = !liste.length;
+  document.getElementById('oublisTitre').textContent = n ? n + (n > 1 ? ' séances passées à cocher' : ' séance passée à cocher') : 'Tout est coché';
+  document.getElementById('oublisListe').innerHTML = liste.map(s => ligneSeance(s, nomHtml(s.c) + '<br><span class="tag">' + jourLong(s.d) + '</span>', today)).join('');
+}
+document.getElementById('oublis').addEventListener('toggle', () => { oublisVus = new Set(); if (S.courses.length) render(); });
+
+const passeesVides = cid => sessions().filter(s => s.cid === cid && s.d < todayIso() && !S.att[s.k]);
+document.getElementById('toutPresent').onclick = () => {
+  const vides = passeesVides(ficheOuverte);
+  if (!window.confirm('Mettre « Présent » aux ' + vides.length + ' séances pas encore cochées ? Corrige ensuite celles où tu étais absent.')) return;
+  S.att = { ...S.att, ...Object.fromEntries(vides.map(s => [s.k, 'pres'])) };
+  save(); render();
+};
+
 function renderFiches(rows, all, today) {
   const duJour = all.filter(s => s.d === today), prochain = all.find(s => s.d > today);
   document.getElementById('jourTitre').textContent = 'Aujourd’hui, ' + jourLong(today).toLowerCase();
   document.getElementById('jour').innerHTML = duJour.length
-    ? duJour.map(s => ligneSeance(s, esc(s.c) + heuresDe(s), today)).join('')
-    : `<p>Pas de cours aujourd’hui.${prochain ? ' Prochain : <b>' + esc(prochain.c) + '</b>, ' + jourLong(prochain.d).toLowerCase() + '.' : ''}</p>`;
+    ? duJour.map(s => ligneSeance(s, nomHtml(s.c) + heuresDe(s), today)).join('')
+    : `<p>${esc(texteSansCours(today))}${prochain ? ' Prochain cours : <b>' + nomHtml(prochain.c) + '</b>, ' + jourLong(prochain.d).toLowerCase() + aHeure(prochain) + '.' : ''}</p>`;
+  renderOublis(all, today);
   // d'abord le cours qui revient le plus tôt ; les cours terminés sont rangés à part
   const heure = x => heureDebut(x.cid, x.d);
   const prochaine = new Map();
   all.forEach(x => { if (x.d >= today && !prochaine.has(x.cid)) prochaine.set(x.cid, x.d + ' ' + heure(x)); });
-  const carte = r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${esc(r.name)}</b><span>${r.clair}</span>${texteExamen(r.cid, today) ? '<span class="examen">' + texteExamen(r.cid, today) + '</span>' : ''}<span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`;
+  const carte = r => `<button type="button" class="fiche" data-cid="${r.cid}"><b>${nomHtml(r.name)}</b><span>${r.clair}</span>${texteExamen(r.cid, today) ? '<span class="examen">' + texteExamen(r.cid, today) + '</span>' : ''}<span class="tag"><span class="st ${r.cls}">${r.st}</span>${r.renseigner ? ' ' + r.renseigner + ' à cocher' : ''}</span></button>`;
   const actifs = rows.filter(r => prochaine.has(r.cid)).sort((x, y) => prochaine.get(x.cid).localeCompare(prochaine.get(y.cid)));
   const finis = rows.filter(r => !prochaine.has(r.cid));
   const oublis = finis.reduce((n, r) => n + r.renseigner, 0);
@@ -829,7 +917,9 @@ function renderFiches(rows, all, today) {
   document.getElementById('fichesPassees').innerHTML = finis.map(carte).join('');
   const r = rows.find(x => x.cid === ficheOuverte);
   if (!r) return;
-  document.getElementById('ficheTitre').textContent = r.name;
+  document.getElementById('ficheTitre').innerHTML = nomHtml(r.name);
+  const vides = passeesVides(r.cid).length, tout = document.getElementById('toutPresent');
+  tout.hidden = vides < 2; tout.textContent = 'J’étais présent aux ' + vides + ' séances à cocher';
   document.getElementById('ficheTxt').textContent = r.clair;
   const saisie = document.getElementById('ficheExamen'), prevu = (S.examens || {})[r.cid] || '';
   if (saisie.value !== prevu) saisie.value = prevu;
@@ -956,13 +1046,36 @@ document.getElementById('envoyer').onclick = async () => {
     else m.textContent = 'Ce navigateur ne sait pas créer le lien. Utilise « Copier ma sauvegarde ».';
   }
 };
+// ---------- iPhone : Safari efface les données d'un site après 7 jours sans visite, sauf s'il est
+// ouvert depuis l'écran d'accueil (webkit.org/tracking-prevention). ----------
+const VU_IPHONE = 'presence-iphone-vu';
+const dansSafariIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+function renderIphone(has) {
+  let vu = false;
+  try { vu = localStorage.getItem(VU_IPHONE) === '1'; } catch (e) { console.error(e); }
+  document.getElementById('iphoneDebut').hidden = has || !dansSafariIphone();
+  document.getElementById('iphoneSuite').hidden = !has || vu || !dansSafariIphone();
+}
+document.getElementById('iphoneCopier').onclick = async () => {
+  const txt = JSON.stringify(S);
+  try { await navigator.clipboard.writeText(txt); document.getElementById('iphoneMsg').textContent = 'Copié.'; }
+  catch (e) { console.error(e); window.prompt('Copie ce texte :', txt); }
+};
+document.getElementById('iphoneMasquer').onclick = () => {
+  try { localStorage.setItem(VU_IPHONE, '1'); } catch (e) { console.error(e); }
+  document.getElementById('iphoneSuite').hidden = true;
+};
 function show() {
   const has = S.courses.length > 0;
+  document.getElementById('sousTitre').hidden = has;
+  renderIphone(has);
   document.getElementById('setup').hidden = has;
   document.getElementById('tracker').hidden = !has;
   if (has) { setupFilter(); render(); } else renderSetup();
 }
 show();
+// demande au navigateur de ne pas effacer ces données quand il manque de place
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(e => console.error(e));
 // page restée ouverte : « Aujourd'hui » suit la date de l'appareil
 const suivreDate = () => { if (S.courses.length && !document.hidden && jourAffiche !== todayIso()) render(); };
 document.addEventListener('visibilitychange', suivreDate);
